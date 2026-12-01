@@ -7,12 +7,9 @@
 
 #pragma once
 #include "common.hpp"
-#include "exciter.hpp"
-#include "waveformModel.hpp"
-#include "stringModel.hpp"
-#include "beamModel.hpp"
-#include "stmlib/dsp/filter.h"
-#include "chamberlinSVF.hpp"
+#include "exciter2.h"
+#include "models.h"
+#include "resonatorBank.h"
 #include "../dsp/asr.hpp"
 
 constexpr static int NUM_VOICES = 1; //4
@@ -25,16 +22,16 @@ public:
 	void setSampleRate(int sampleRate);
 
 	void setParams(
-		float model,
-		float pitch,
-		float timbre,
-		float timbreMod,
-		float timbreSelect,
-		float position,
-		float decay,
-		float velocity,
-		float exciterTexture,
-		float exciterDensity
+		float model_,
+		float pitch_,
+		float timbre_,
+		float timbreMod_,
+		float timbreSelect_,
+		float position_,
+		float decay_,
+		float velocity_,
+		float exciterTexture_,
+		float exciterDensity_
 	);
 
 	int getOrder();
@@ -42,7 +39,7 @@ public:
 
 	bool isActive() const;
 	float getDebugOutput() const;
-	void noteOn(float punchAmount, float punchDecay);
+	void noteOn(float punchAmount_, float punchDecay_);
 	float process(float sampleTime);
 
 protected:
@@ -67,10 +64,12 @@ protected:
 	float quietTime = 0.f;
 
 
+	// Resonator bank //
+	ResonatorBank bank;
+
 	// Exciter //
 	Exciter exciter;
-	ExciterParams exciterParams;
-
+	float velocity = 0.f;
 
 	// Model //
 	//WaveformModel waveformModel;
@@ -83,27 +82,15 @@ protected:
 		&beamModel
 	};
 
-	BaseModel* modelA = models[0];
-	BaseModel* modelB = nullptr;
-	float modelCrossfade = 0.f;
-	float modelParam = 0.f;
-	float pitch = 220.f;
-	float position = 0.5f;
-
-	//one-pole smoothing for filter frequency 
-	constexpr static float freqSlewTime = 0.001f; // 1 ms
-	std::array<float, MAX_MODES> freqSlew = {};	// TODO: would linear slew be better?
-
-
-	// Timbre //
-	DecayResponse decayResponse;
-	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
-	static constexpr float TIMBRE_SELECT_INDENT = 1.f / 30.f;
+	float pitch = -1.f;
+	float position = 0.f; 
+	float baseQ = 0.f; 
+	float timbre = 0.f; 
+	float timbreMod = 0.f; 
 	float prevTimbreSelectValue = 0.f;
-	float timbre = 0.f;
-	float timbreMod = 0.f;
-	float baseQ = 1.f;
-
+	float TIMBRE_SELECT_INDENT = 1.f / 15.f;
+	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
+	float modelSelect = -1.f;      
 
 	// Punch //
 	// Max 24 semitones range - 'midi' 
@@ -115,13 +102,8 @@ protected:
 	// Space //
 
 
-	// Resonator //
-	SvfCoefficients coefs;
-	std::array<stmlib::Svf, MAX_MODES> resonators = {};
-
-
 	// Output //
-	float outputScaler = 1.f / (MAX_MODES * 0.5f);
+	//float outputScaler = 1.f / (MAX_MODES * 0.5f);
 };
 
 

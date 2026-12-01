@@ -1,11 +1,10 @@
-//export RACK_DIR=/home/wes-l/Rack-SDK
 
+#include <array> //Used?
 #include "plugin.hpp"
-#include <array>
 #include "Modal/voice.hpp"
 #include "Modal/common.hpp"
 #include "dsp/ramp.hpp"
-#include "Modal/exciter.hpp"
+#include "Modal/exciter2.h"
 
 // Main TODOS:
 // Redo reso filters:
@@ -326,15 +325,7 @@ struct Modal : Module
 		output *= 10.f;	// Convert to voltage range (-10 to +10)
 		outputs[AUDIO_OUTPUT].setVoltage(output);
 
-
 		// Debug
-		int activeVoices = 0;
-		for (auto& voice : voices) {
-			if (voice.isActive())
-				activeVoices += 1;
-		}
-			
-		//outputs[DEBUG_OUTPUT].setVoltage(activeVoices);
 		outputs[DEBUG_OUTPUT].setVoltage(voices[latestVoiceIdx].getDebugOutput());
 	}		
 };

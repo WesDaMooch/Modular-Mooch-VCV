@@ -4,63 +4,53 @@
 #include "voice.hpp"
 
 Voice::Voice() {
-	setParams(0.f, 220.f, 0.5f, 0.5f, 0.f, 0.5f, 0.5f, 1.f, 0.f, 0.f);
-
-	for (auto& resonator : resonators)
-		resonator.Init();
+	setSampleRate(sampleRate);
 }
 
 
 void Voice::setSampleRate(int sampleRate) {
 	this->sampleRate = std::max(sampleRate, 1);
-	
+
 	exciter.setSampleRate(this->sampleRate);
 
-	for (auto* structure : models) 
-		structure->setSamplerate(this->sampleRate);
+	for (auto* models : models) 
+		models->setSamplerate(this->sampleRate);
+
+	bank.setSampleRate(this->sampleRate);
 }
 
 void Voice::setParams(
-	float model,
-	float pitch,
-	float timbre,
-	float timbreMod,
-	float timbreSelect,
-	float position,
-	float decay,
-	float velocity,
-	float exciterTexture,
-	float exciterDensity
+	float model_,
+	float pitch_,
+	float timbre_,
+	float timbreMod_,
+	float timbreSelect_,
+	float position_,
+	float decay_,
+	float velocity_,
+	float exciterTexture_,
+	float exciterDensity_
 ) {
 	// Model //
-	model = mClamp(model, 0.f, 1.f);
+	model_ = mClamp(model_, 0.f, 1.f);
 
-	if (modelParam != model) {
-		const float MAX_MODEL = static_cast<float>(NUM_STRUCTURES - 1);
+	if (model_ != modelSelect) {
+		modelSelect = model_;
 
-		modelParam = model;
-		float modelValue = mClamp(modelParam * MAX_MODEL, 0.f, MAX_MODEL);
+		const float x = modelSelect * float(NUM_STRUCTURES - 1);
+		const int base = std::min(int(x), NUM_STRUCTURES - 2);
+		const float frac = x - float(base);
 
-		size_t modelAIdx = static_cast<size_t>(std::floor(modelValue));
-		size_t modelBIdx = static_cast<size_t>(std::ceil(modelValue));
-
-		modelA = models[modelAIdx];
-		modelB = nullptr;
-
-		if (modelAIdx != modelBIdx)
-			modelB = models[modelBIdx];
-
-		modelCrossfade = modelValue - static_cast<float>(modelAIdx);
+		for (int i = 0; i < MAX_MODES; i++)
+			bank.setModel(i, models[base], models[base + 1], frac);
 	}
 
-
 	// Model params
-	this->pitch = pitch;
-	this->position = position;
-
+	pitch = pitch_;
+	position = position_;
 
 	// Timbre //
-	float timbreSelectDifference = timbreSelect - prevTimbreSelectValue;
+	float timbreSelectDifference = timbreSelect_ - prevTimbreSelectValue;
 	int timbreSelectDelta = std::round(timbreSelectDifference / TIMBRE_SELECT_INDENT);
 
 	if (timbreSelectDelta != 0) {
@@ -78,16 +68,14 @@ void Voice::setParams(
 		timbreType = static_cast<DecayResponse::Type>(typeIndex);
 	}
 
-	this->timbre = timbre;
-	this->timbreMod = timbreMod;
+	timbre = timbre_;
+	timbreMod = timbreMod_;
 
-	baseQ = mMap(std::pow(decay, 3.f), 1e-4f, 1000.f);
-
+	baseQ = mMap(std::pow(decay_, 3.f), 1e-4f, 1000.f);
 
 	// Exciter params
-	exciterParams.velocity = velocity;
-	exciterParams.texture = exciterTexture;
-	exciterParams.density = exciterDensity;
+	velocity = velocity_;
+	exciter.setParams(exciterTexture_, exciterDensity_);
 }
 
 
@@ -142,7 +130,7 @@ float Voice::getDebugOutput() const {
 }
 
 
-void Voice::noteOn(float punchAmount, float punchDecay) {
+void Voice::noteOn(float punchAmount_, float punchDecay_) {
 	
 	active = true;
 
@@ -150,13 +138,13 @@ void Voice::noteOn(float punchAmount, float punchDecay) {
 	ampEnvelope.trigger();
 
 	// Punch envelope 
-	punchAmount = mClamp(punchAmount, 0.f, 48.f);	// 24 semitone range
-	punchDecay = mClamp(punchDecay, 0.f, 2.f); //1e-4f
+	punchAmount_ = mClamp(punchAmount_, 0.f, 48.f);	// 24 semitone range
+	punchDecay_ = mClamp(punchDecay_, 0.f, 2.f); //1e-4f
 
-	this->punchAmount = punchAmount;
+	punchAmount = punchAmount_;
 
 	punchEnvelope = 1.f;
-	punchDecayCoefficient = std::exp(-1.f / (punchDecay * sampleRate));
+	punchDecayCoefficient = std::exp(-1.f / (punchDecay_ * sampleRate));
 	
 	// Reset envelope follower
 	envelopeFollower = 0.f;
@@ -181,11 +169,10 @@ void Voice::deactivate() {
 
 
 float Voice::process(float sampleTime) {
-	if (!active || !modelA)
+	if (!active)
 		return 0.f;
 
-	exciter.process(sampleTime, exciterParams);
-	float excitation = exciter.get(); //+ feedback; // Add feedback into exciter
+	float excitation = exciter.process(sampleTime, velocity); //+ feedback; // Add feedback into exciter
 
 	// Punch //
 	// TODO: Move a lot of this out of process as its slow
@@ -196,61 +183,18 @@ float Voice::process(float sampleTime) {
 	punchEnvelope *= punchDecayCoefficient;
 
 
-	if (modelA != nullptr) {
-		modelA->setParams(outputPitch, position);
-
-		if (modelB != nullptr)
-			modelB->setParams(outputPitch, position);
-	}
-
-	// Local copies
-	auto freqs = modelA->getFrequencies();
-	auto weights = modelA->getWeights();
-
-	if (modelB != nullptr) {	
-		const auto& freqsB = modelB->getFrequencies();
-		const auto& weightsB = modelB->getWeights();
-		mInterpolateArray(freqs, freqs, freqsB, modelCrossfade);
-		mInterpolateArray(weights, weights, weightsB, modelCrossfade);
-	}
-
-	// Set decay
-	decayResponse.set(timbre, timbreMod, timbreType, freqs);
-
 	// Compute resonators
-	float output = 0.f;
-	for (int i = 0; i < MAX_MODES; i++) {
-
-		// Filter bank
-		float f = mClamp(freqs[i], 20.f, sampleRate * 0.45f);
-
-		// TODO: not sure if  slew is the best way to stop filter from clicking when changing quickly
-		// this mades no sense here? or maybe it do...
-		// Should slew be on the input pitch or here??
-		float slewCoeff = std::exp(-sampleTime / freqSlewTime);
-		freqSlew[i] = f + slewCoeff * (freqSlew[i] - f);
-
-		float q = decayResponse.get(i) * baseQ;
-		q = mClamp(q, 1e-4f, 2000.f);
-		//resonators[i].set_f_q<stmlib::FREQUENCY_FAST>(f / sampleRate, q);  // TODO: only update when freq and q change?
-		resonators[i].set_f_q<stmlib::FREQUENCY_FAST>(freqSlew[i] / sampleRate, q);  // TODO: only update when freq and q change?
-
-
-		float modeOut = resonators[i].Process<stmlib::FILTER_MODE_BAND_PASS>(excitation);
-		modeOut *= weights[i];
-
-		// TODO: per mode soft clipping? tanh?
-
-		output += modeOut;
-	}
+	bank.setParams(outputPitch, position, baseQ, timbre, timbreMod, timbreType);
+	float out = bank.process(excitation);
 	
+	// Poly voice envelope
 	float envelope = ampEnvelope.process();
 
 	if (ampEnvelope.getValue() <= 0.f)
 		deactivate();
 
-	output *= envelope;
-	float envelopeFollowerInput = output;
+	out *= envelope;
+	float envelopeFollowerInput = out;
 
 	// TODO: I think this is a bit overkill, 
 	// could just count the num samples under a threshold
@@ -275,5 +219,5 @@ float Voice::process(float sampleTime) {
 	if (quietTime >= sleepTime)
 		deactivate();
 	
-	return output * 0.5f; //* outputScaler;
+	return out * 0.5f; //* outputScaler;
 }
