@@ -24,8 +24,8 @@ public:
 	void setSampleRate(int sampleRate) {
 		this->sampleRate = std::max(sampleRate, 1);
 		maxFreq = this->sampleRate * 0.49f;
-		//freqSlewCoeff = std::exp(-1.f / (freqSlewTime * this->sampleRate));
-		//weightCoeff = 1.f - std::exp(-1.f / (weightSlewTime * this->sampleRate));
+		freqCoeff = std::exp(-1.f / (freqSlewTime * this->sampleRate));
+		weightCoeff = 1.f - std::exp(-1.f / (weightSlewTime * this->sampleRate));
 	}
 
 	// Idempotent, cheap to call whenever the dial moves
@@ -68,9 +68,32 @@ public:
 		float out = 0.f;
 		for (Resonator& r : resonators) {
 
-			// Per mode freq slew
+			// Frequency smoothing
+			if (r.targetFreq > 0.f && r.freq != r.targetFreq) {
+				r.freq += (r.targetFreq - r.freq) * freqCoeff;
 
-			// Per mode weight slew
+				// Check if settled
+				if (std::fabs(r.targetFreq - r.freq) < 1e-4f * r.targetFreq)
+					r.freq = r.targetFreq;
+
+				r.coefDirty = true;
+			}
+
+			if (r.coefDirty) {
+				// Compute filter
+				r.svf.set_f_q<stmlib::FREQUENCY_FAST>(r.freq / sampleRate, r.q);
+				r.coefDirty = false;
+			}
+
+			// Weight smoothing
+			const float weightDifference = r.targetWeight - r.weight;
+
+			if (weightDifference != 0.f) {
+				r.weight += weightDifference * weightCoeff;
+
+				if (std::fabs(weightDifference) < 1e-6f)
+					r.weight = r.targetWeight;      
+			}
 
 			out += r.weight * r.svf.Process<stmlib::FILTER_MODE_BAND_PASS>(in);
 		}
@@ -80,9 +103,14 @@ public:
 
 	// TODO: is this ever called
 	void reset() {
-		for (Resonator& r : resonators) 
+		for (Resonator& r : resonators) {
 			r.svf.Init();
-		
+			r.targetFreq = 0.f;
+			r.freq = 0.f;
+		}
+
+		snap = true;
+
 		counter = CONTROL_INTERVAL;
 		dirty = true;
 	}
@@ -94,14 +122,20 @@ private:
 		BaseModel* modelA = nullptr;
 		BaseModel* modelB = nullptr;
 		float blend = 0.f;
-		float freq = 0.f;
-		float weight = 0.f;
+
+		float freq = 0.f;           
+		float targetFreq = 0.f;     
+
 		float q = 0.f;
+		bool coefDirty = false;   
+
+		float weight = 0.f;         
+		float targetWeight = 0.f;   
 	};
 
 
 	void update() {
-		// Frequencies (both resonators keep tracking pitch while fading)
+		// Temp buffers
 		std::array<float, MAX_MODES> freqs = {};
 		std::array<float, MAX_MODES> rawWeights = {};
 
@@ -116,14 +150,16 @@ private:
 
 			if (r.modelA && r.blend < 1.f) {
 				freqA = r.modelA->frequency(i, pitch);
-				// if(fA < 0)
-				weightA = r.modelA->weight(i, freqA, position);
+
+				if (freqA > 0.f)
+					weightA = r.modelA->weight(i, freqA, position);
 			}
 
 			if (r.modelB && r.blend > 0.f) {
 				freqB = r.modelB->frequency(i, pitch);
-				//if(fA < 0)
-				weightB = r.modelB->weight(i, freqB, position);
+
+				if (freqB > 0.f)
+					weightB = r.modelB->weight(i, freqB, position);
 			}
 
 			// A model with no mode here (returns 0) must not drag the frequency
@@ -153,29 +189,44 @@ private:
 			Resonator& r = resonators[i];
 			const float f = freqs[i];
 
+
 			if (f <= 0.f) {
-				r.freq = 0.f;       // coefficients are stale, so set them again if it comes back
-				r.weight = 0.f;
+				// The resonator keeps its last frequency while the weight fades
+				r.targetFreq = 0.f;
+				r.targetWeight = 0.f;
 				continue;
 			}
 
 			const float q = mClamp(decayResponse.get(i) * baseQ, 1e-4f, 2000.f);
 
-			if (f != r.freq || q != r.q) {
-				r.svf.set_f_q<stmlib::FREQUENCY_FAST>(f / sampleRate, q);
+			const bool starting = (r.targetFreq <= 0.f) || snap;
+
+			if (starting)
 				r.freq = f;
+
+			if (starting || q != r.q) {
 				r.q = q;
+				r.coefDirty = true;
 			}
 
-			r.weight = rawWeights[i]; // will be used when slew is on
-			energy += r.weight * r.weight;
+			r.targetFreq = f;
+			r.targetWeight = rawWeights[i];
+			energy += r.targetWeight * r.targetWeight;
+
 		}
 
-		// 4. Normalise over the audible modes
+		// Normalise weights
 		const float norm = 1.f / std::sqrt(std::max(energy, 1e-12f));
 
-		for (Resonator& r : resonators)
-			r.weight *= norm;
+		for (Resonator& r : resonators) {
+			r.targetWeight *= norm;
+
+
+			if (snap)
+				r.weight = r.targetWeight;
+		}
+
+		snap = false;
 
 		// TODO Later: after the normalisation add a fade out like Rings when approaching maxFreq (nyquist)
 		counter = 0;
@@ -195,13 +246,15 @@ private:
 	float timbreMod = 0.f;
 	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
 
-	// Frequency slew
-	//static constexpr float freqSlewTime = 0.001f;       // 1 ms
-	//float freqSlewCoeff = 0.f;
+	// Frequency
+	static constexpr float freqSlewTime = 0.001f;	// 1 ms
+	float freqCoeff = 0.f;
 
-	// Weight slew
-	//static constexpr float weightSlewTime = 0.005f;     // 5 ms
-	//float weightCoeff = 0.01f;
+	// Weight
+	static constexpr float weightSlewTime = 0.005f;	// 5 ms
+	float weightCoeff = 0.01f;
+
+	bool snap = true;
 
 	bool dirty = true;
 	int counter = CONTROL_INTERVAL;

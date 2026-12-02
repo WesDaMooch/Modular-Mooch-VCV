@@ -159,6 +159,9 @@ void Voice::deactivate() {
 	active = false;
 	voiceOrder = -1;
 
+	// TODO: In poly mode deos this cause clicks?
+	bank.reset();
+
 	ampEnvelope.reset();
 
 	// Reset envelope follower

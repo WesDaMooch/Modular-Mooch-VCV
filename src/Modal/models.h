@@ -154,7 +154,7 @@ public:
     }
 
     float weight(int mode, float frequency,float position) const override {
-        const float p = mMap(position, 0.02f, 0.98f);
+        const float p = mMap(position, 0.03f, 0.97f);
         return std::sinf(float(M_PI) * float(mode + 1) * p);
     }
 
