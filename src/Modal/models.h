@@ -8,7 +8,7 @@
 
 // TODO: Remove maxFreq check on models, this will be dealt with in resonator bank
 
-static constexpr int NUM_STRUCTURES = 3;
+static constexpr int NUM_MODELS = 3;
 
 // TODO: move to seperate file
 class DecayResponse {
@@ -145,10 +145,11 @@ public:
 class StringModel : public BaseModel {
 public:
     void setSamplerate(int samplerate) override {
-        maxFreq = std::max(samplerate, 1) * 0.45f;
+        maxFreq = std::max(samplerate, 1) * 0.49f;
     }
 
     float frequency(int mode, float pitch) const override {
+		// Harmonic
         const float f = mClamp(pitch, 20.f, maxFreq) * float(mode + 1);
         return f > maxFreq ? 0.f : f;
     }
@@ -162,21 +163,25 @@ private:
     float maxFreq = 20000.f;
 };
 
-// TODO
+
 class WaveformModel : public BaseModel {
 public:
 	void setSamplerate(int samplerate) override {
-		maxFreq = std::max(samplerate, 1) * 0.45f;
+		maxFreq = std::max(samplerate, 1) * 0.49f;
 	}
 
 	float frequency(int mode, float pitch) const override {
+		// Harmonic
 		const float f = mClamp(pitch, 20.f, maxFreq) * float(mode + 1);
 		return f > maxFreq ? 0.f : f;
 	}
 
 	float weight(int mode, float frequency, float position) const override {
-		const float p = mMap(position, 0.05f, 0.95f);
-		return std::sinf(float(M_PI) * float(mode + 1) * p);
+		const float n = float(mode + 1);                          
+		const float duty = mMap(position, 0.5f, 0.9999f);         
+		const float pi = float(M_PI);
+
+		return std::fabs(std::sinf(n * pi * duty)) / (n * std::sinf(pi * duty));
 	}
 
 private:
@@ -211,7 +216,7 @@ public:
     }
 
     void setSamplerate(int samplerate) override {
-        maxFreq = std::max(samplerate, 1) * 0.45f;
+        maxFreq = std::max(samplerate, 1) * 0.49f;
     }
 
     float frequency(int mode, float pitch) const override {

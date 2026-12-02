@@ -72,12 +72,12 @@ protected:
 	float velocity = 0.f;
 
 	// Model //
-	//WaveformModel waveformModel;
+	WaveformModel waveformModel;
 	StringModel stringModel;
 	BeamModel beamModel;
 
-	std::array<BaseModel*, NUM_STRUCTURES> models = {
-		//&waveformModel,
+	std::array<BaseModel*, NUM_MODELS> models = {
+		&waveformModel,
 		&stringModel,
 		&beamModel
 	};

@@ -37,8 +37,8 @@ void Voice::setParams(
 	if (model_ != modelSelect) {
 		modelSelect = model_;
 
-		const float x = modelSelect * float(NUM_STRUCTURES - 1);
-		const int base = std::min(int(x), NUM_STRUCTURES - 2);
+		const float x = modelSelect * float(NUM_MODELS - 1);
+		const int base = std::min(int(x), NUM_MODELS - 2);
 		const float frac = x - float(base);
 
 		for (int i = 0; i < MAX_MODES; i++)
