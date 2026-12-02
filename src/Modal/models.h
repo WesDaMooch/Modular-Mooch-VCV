@@ -8,7 +8,7 @@
 
 // TODO: Remove maxFreq check on models, this will be dealt with in resonator bank
 
-static constexpr int NUM_STRUCTURES = 2;
+static constexpr int NUM_STRUCTURES = 3;
 
 // TODO: move to seperate file
 class DecayResponse {
@@ -154,12 +154,33 @@ public:
     }
 
     float weight(int mode, float frequency,float position) const override {
-        const float p = mMap(position, 0.03f, 0.97f);
+        const float p = mMap(position, 0.05f, 0.95f);
         return std::sinf(float(M_PI) * float(mode + 1) * p);
     }
 
 private:
     float maxFreq = 20000.f;
+};
+
+// TODO
+class WaveformModel : public BaseModel {
+public:
+	void setSamplerate(int samplerate) override {
+		maxFreq = std::max(samplerate, 1) * 0.45f;
+	}
+
+	float frequency(int mode, float pitch) const override {
+		const float f = mClamp(pitch, 20.f, maxFreq) * float(mode + 1);
+		return f > maxFreq ? 0.f : f;
+	}
+
+	float weight(int mode, float frequency, float position) const override {
+		const float p = mMap(position, 0.05f, 0.95f);
+		return std::sinf(float(M_PI) * float(mode + 1) * p);
+	}
+
+private:
+	float maxFreq = 20000.f;
 };
 
 

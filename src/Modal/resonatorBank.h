@@ -24,8 +24,8 @@ public:
 	void setSampleRate(int sampleRate) {
 		this->sampleRate = std::max(sampleRate, 1);
 		maxFreq = this->sampleRate * 0.49f;
-		freqCoeff = std::exp(-1.f / (freqSlewTime * this->sampleRate));
-		weightCoeff = 1.f - std::exp(-1.f / (weightSlewTime * this->sampleRate));
+		freqSmoothCoef = 1.f - std::exp(-1.f / (freqSmoothTime * this->sampleRate));
+		weightSmoothCoef = 1.f - std::exp(-1.f / (weightSmoothTime * this->sampleRate));
 	}
 
 	// Idempotent, cheap to call whenever the dial moves
@@ -70,7 +70,7 @@ public:
 
 			// Frequency smoothing
 			if (r.targetFreq > 0.f && r.freq != r.targetFreq) {
-				r.freq += (r.targetFreq - r.freq) * freqCoeff;
+				r.freq += (r.targetFreq - r.freq) * freqSmoothCoef;
 
 				// Check if settled
 				if (std::fabs(r.targetFreq - r.freq) < 1e-4f * r.targetFreq)
@@ -89,7 +89,7 @@ public:
 			const float weightDifference = r.targetWeight - r.weight;
 
 			if (weightDifference != 0.f) {
-				r.weight += weightDifference * weightCoeff;
+				r.weight += weightDifference * weightSmoothCoef;
 
 				if (std::fabs(weightDifference) < 1e-6f)
 					r.weight = r.targetWeight;      
@@ -247,12 +247,12 @@ private:
 	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
 
 	// Frequency
-	static constexpr float freqSlewTime = 0.001f;	// 1 ms
-	float freqCoeff = 0.f;
+	static constexpr float freqSmoothTime = 0.001f;	// 1 ms
+	float freqSmoothCoef = 0.f;
 
 	// Weight
-	static constexpr float weightSlewTime = 0.005f;	// 5 ms
-	float weightCoeff = 0.01f;
+	static constexpr float weightSmoothTime = 0.005f;	// 5 ms
+	float weightSmoothCoef = 0.01f;
 
 	bool snap = true;
 
