@@ -181,7 +181,7 @@ private:
 		}
 
 		// Decay response (recomputes only if its inputs changed)
-		decayResponse.set(timbre, timbreMod, timbreType, freqs);
+		decayResponse.set(baseQ, timbre, timbreMod, timbreType, freqs);
 
 		float energy = 0.f;
 
@@ -197,7 +197,7 @@ private:
 				continue;
 			}
 
-			const float q = mClamp(decayResponse.get(i) * baseQ, 1e-4f, 2000.f);
+			const float q = decayResponse.get(i);
 
 			const bool starting = (r.targetFreq <= 0.f) || snap;
 

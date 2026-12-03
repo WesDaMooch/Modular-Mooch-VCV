@@ -11,6 +11,7 @@
 static constexpr int NUM_MODELS = 3;
 
 // TODO: move to seperate file
+// TODO: baseQ should be 0-1 and mapped inside of DecayResponse
 class DecayResponse {
 public:
 	enum class Type {
@@ -30,22 +31,27 @@ public:
 		compute(latestFrequenies);
 	}
 
-	void set(float cutoff, float resonance, Type type,
+	void set(float baseQ, float cutoff, float resonance, Type type,
 		std::array<float, MAX_MODES>& frequencies) {
+
 		bool update = false;
 
+		baseQ = mClamp(baseQ, 1.f, 1000.f);
 		cutoff = mClamp(cutoff, 0.f, 1.f);
 		resonance = mClamp(resonance, 0.f, 1.f);
 
-		if (cutoff != this->cutoffParam || resonance != this->resonanceParam || type != this->type) {
+		if (baseQ != this->baseQ ||
+			cutoff != this->cutoffParam || 
+			resonance != this->resonanceParam || 
+			type != this->type) {
+
+			this->baseQ = baseQ;
 			this->cutoffParam = cutoff;
 			this->resonanceParam = resonance;
 			this->type = type;
 			update = true;
 		}
 
-		// TODO: check if type uses freqs
-		// only update if it does
 		if (!std::equal(frequencies.begin(), frequencies.end(), latestFrequenies.begin())) {
 			latestFrequenies = frequencies;
 			update = true;
@@ -57,7 +63,7 @@ public:
 
 	float get(int modeIdx) const {
 		modeIdx = mClamp(modeIdx, 0, MAX_MODES - 1);
-		return q[modeIdx];
+		return mClamp(q[modeIdx], 1e-4f, baseQ * 100.f);
 	}
 
 protected:
@@ -79,7 +85,7 @@ protected:
 			break;
 
 		case Type::BANDPASS_SECOND_ORDER:
-			filterQ = mMap(resonance, 0.5f, 10.f);
+			filterQ = mMap(resonance, 0.5f, 10.f);	// Narrowised
 			break;
 
 		case Type::HIGHPASS_SECOND_ORDER:
@@ -118,8 +124,12 @@ protected:
 				q[i] = 0.f;
 				break;
 			}
+
+			q[i] *= baseQ;
 		}
 	}
+
+	float baseQ = 1.f;
 
 	Type type = Type::LOWPASS_SECOND_ORDER;
 	float cutoffParam = 0.f;
@@ -134,6 +144,16 @@ protected:
 
 class BaseModel {
 public:
+	// TODO: Could add this sort of thing for the models?
+	/*
+	enum class Type {
+		LOWPASS_SECOND_ORDER,
+		BANDPASS_SECOND_ORDER,
+		HIGHPASS_SECOND_ORDER,
+		NUM_TYPES
+	};
+	*/
+
     virtual ~BaseModel() = default;
 
     virtual void setSamplerate(int samplerate) = 0;
