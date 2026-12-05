@@ -6,15 +6,13 @@
 #include "common.hpp"
 
 
-// TODO: Remove maxFreq check on models, this will be dealt with in resonator bank
-
 static constexpr int NUM_MODELS = 3;
 
 // TODO: move to seperate file
-// TODO: baseQ should be 0-1 and mapped inside of DecayResponse
 class DecayResponse {
 public:
 	enum class Type {
+		STRING,
 		LOWPASS_SECOND_ORDER,
 		BANDPASS_SECOND_ORDER,
 		HIGHPASS_SECOND_ORDER,
@@ -23,32 +21,31 @@ public:
 
 
 	DecayResponse() {
-		// Init 
 		const float f = 220.f;
-		for (int i = 1; i < MAX_MODES; i++)
+		for (int i = 0; i < MAX_MODES; i++)
 			latestFrequenies[i] = f * (i + 1);
 
 		compute(latestFrequenies);
 	}
 
-	void set(float baseQ, float cutoff, float resonance, Type type,
+	void set(float baseDecay_, float paramA_, float paramB_, Type type_,
 		std::array<float, MAX_MODES>& frequencies) {
 
 		bool update = false;
 
-		baseQ = mClamp(baseQ, 1.f, 1000.f);
-		cutoff = mClamp(cutoff, 0.f, 1.f);
-		resonance = mClamp(resonance, 0.f, 1.f);
+		baseDecay_ = mClamp(baseDecay_, 0.f, 1.f);
+		paramA_ = mClamp(paramA_, 0.f, 1.f);
+		paramB_ = mClamp(paramB_, 0.f, 1.f);
 
-		if (baseQ != this->baseQ ||
-			cutoff != this->cutoffParam || 
-			resonance != this->resonanceParam || 
-			type != this->type) {
+		if (baseDecay_ != baseDecay ||
+			paramA_ != paramA || 
+			paramB_ != paramB || 
+			type_ != type) {
 
-			this->baseQ = baseQ;
-			this->cutoffParam = cutoff;
-			this->resonanceParam = resonance;
-			this->type = type;
+			baseDecay = baseDecay_;
+			paramA = paramA_;
+			paramB = paramB_;
+			type = type_;
 			update = true;
 		}
 
@@ -63,81 +60,92 @@ public:
 
 	float get(int modeIdx) const {
 		modeIdx = mClamp(modeIdx, 0, MAX_MODES - 1);
-		return mClamp(q[modeIdx], 1e-4f, baseQ * 100.f);
+		return mClamp(q[modeIdx], minQ, maxQ);
 	}
 
 protected:
 
 	void compute(std::array<float, MAX_MODES>& frequencies) {
-		float cutoff = 0.f;
-		float resonance = 0.f;
 
-		const float maxCutoffFreq = 6000.f;	// Hz
-		cutoff = 20.f * std::pow((maxCutoffFreq) / 20.f, mClamp(cutoffParam, 0.f, 1.f));
-		resonance = std::pow(resonanceParam, 4.f);
+        // String-specific base decay: T60 of the lowest-loss behaviour, in seconds
+        if (type == Type::STRING) {
+            const float stringT60 = mMap(baseDecay, 0.05f, 20.f);
 
+            const float b0 = 6.91f / stringT60;       // 1/s
+            const float b1 = (1.f - paramA) * 5.f;    // 1/s per kHz
+            const float b2 = (1.f - paramB) * 2.f;    // 1/s per kHz^2
 
-		float filterQ = 1.f;
+            for (int i = 0; i < MAX_MODES; i++) {
+                const float f = frequencies[i];
+                const float fk = f * 0.001f;
+                const float sigma = b0 + b1 * fk + b2 * fk * fk;   // true decay rate
 
-		switch (type) {
-		case Type::LOWPASS_SECOND_ORDER:
-			filterQ = mMap(resonance, 0.7071f, 50.f);
-			break;
+                q[i] = (f > 0.f) ? float(M_PI) * f / sigma : minQ; // Q = pi*f/sigma
+            }
 
-		case Type::BANDPASS_SECOND_ORDER:
-			filterQ = mMap(resonance, 0.5f, 10.f);	// Narrowised
-			break;
+            maxQ = 1e5f;   // ????
+            return;
+        }
+     
+        // Filter shape responses //
+        const float filterBaseDecay = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
+        const float maxCutoffFreq = 6000.f;
+        const float cutoff = 20.f * std::pow(maxCutoffFreq / 20.f, paramA);
+        const float resonance = std::pow(paramB, 4.f);
 
-		case Type::HIGHPASS_SECOND_ORDER:
-			filterQ = mMap(resonance, 0.7071f, 50.f);
-			break;
+        float filterQ = 1.f;
+        switch (type) {
+        case Type::LOWPASS_SECOND_ORDER:
+        case Type::HIGHPASS_SECOND_ORDER:
+            filterQ = mMap(resonance, 0.7071f, 50.f);
+            maxQ = filterBaseDecay * filterQ;
+            break;
+        case Type::BANDPASS_SECOND_ORDER:
+            filterQ = mMap(resonance, 0.5f, 10.f);
+            maxQ = filterBaseDecay;           
+            break;
+        default:
+            break;
+        }
 
-		case Type::NUM_TYPES:
-			break;
-		}
+        maxQ = std::max(maxQ, minQ);    // min <= max
 
-		for (int i = 0; i < MAX_MODES; i++) {
+        for (int i = 0; i < MAX_MODES; i++) {
+            const float ratio = frequencies[i] / cutoff;
+            const float a = 1.f - ratio * ratio;
+            const float b = ratio / filterQ;
+            const float denominator = std::sqrt(a * a + b * b);
 
-			// TODO: if weights[i] == 0 continue
-
-			float ratio = frequencies[i] / cutoff;
-
-			float a = 1.f - ratio * ratio;
-			float b = ratio / filterQ;
-
-			float denominator = std::sqrt(a * a + b * b);
-
-			switch (type) {
-			case Type::LOWPASS_SECOND_ORDER:
-				q[i] = 1.f / denominator;
-				break;
-
-			case Type::BANDPASS_SECOND_ORDER:
-				q[i] = b / denominator;
-				break;
-
-			case Type::HIGHPASS_SECOND_ORDER:
-				q[i] = ratio * ratio / denominator;
-				break;
-
-			default:
-				q[i] = 0.f;
-				break;
-			}
-
-			q[i] *= baseQ;
-		}
+            switch (type) {
+            case Type::LOWPASS_SECOND_ORDER:
+                q[i] = (1.f / denominator) * filterBaseDecay;
+                break;
+            case Type::BANDPASS_SECOND_ORDER:
+                q[i] = (b / denominator) * filterBaseDecay;
+                break;
+            case Type::HIGHPASS_SECOND_ORDER:
+                q[i] = (ratio * ratio / denominator) * filterBaseDecay;
+                break;
+            default:
+                q[i] = 0.f;
+                break;
+            }
+        }
 	}
 
-	float baseQ = 1.f;
+    float minQ = 1e-4f;
+    float maxQ = 1000.f;
 
-	Type type = Type::LOWPASS_SECOND_ORDER;
-	float cutoffParam = 0.f;
-	float resonanceParam = 0.f;
+	float baseDecay = 1e-4f;
+	float paramA = 0.f;
+	float paramB = 0.f;
+	Type type = Type::STRING;
 
 	std::array<float, MAX_MODES> q{};
 	std::array<float, MAX_MODES> latestFrequenies{};
 };
+
+
 
 
 

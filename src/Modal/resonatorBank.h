@@ -42,17 +42,17 @@ public:
 		dirty = true;
 	}
 
-	void setParams(float pitch_, float position_, float baseQ_,
+	void setParams(float pitch_, float position_, float decay_,
 		float timbre_, float timbreMod_, DecayResponse::Type type_) {
 
-		if (pitch_ != pitch || position_ != position || baseQ_ != baseQ ||
+		if (pitch_ != pitch || position_ != position || decay_ != decay ||
 			timbre_ != timbre || timbreMod_ != timbreMod || type_ != timbreType) {
 			dirty = true;
 		}
 
 		pitch = pitch_;
 		position = position_;
-		baseQ = baseQ_;
+		decay = decay_;
 		timbre = timbre_;
 		timbreMod = timbreMod_;
 		timbreType = type_;
@@ -96,6 +96,7 @@ public:
 			}
 
 			out += r.weight * r.svf.Process<stmlib::FILTER_MODE_BAND_PASS>(in);
+			//out += r.weight * r.svf.Process<stmlib::FILTER_MODE_BAND_PASS_NORMALIZED>(in);
 		}
 
 		return out;
@@ -181,7 +182,7 @@ private:
 		}
 
 		// Decay response (recomputes only if its inputs changed)
-		decayResponse.set(baseQ, timbre, timbreMod, timbreType, freqs);
+		decayResponse.set(decay, timbre, timbreMod, timbreType, freqs);
 
 		float energy = 0.f;
 
@@ -239,12 +240,13 @@ private:
 	int sampleRate = 48000;
 	float maxFreq = 20000.f;
 
-	float pitch = 220.f;
-	float position = 0.5f;
-	float baseQ = 1.f;
+	float pitch = -1.f;
+	float position = 0.f;
+	float decay = 0.f;
 	float timbre = 0.f;
 	float timbreMod = 0.f;
-	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
+	DecayResponse::Type timbreType = DecayResponse::Type::STRING;
+
 
 	// Frequency
 	static constexpr float freqSmoothTime = 0.001f;	// 1 ms

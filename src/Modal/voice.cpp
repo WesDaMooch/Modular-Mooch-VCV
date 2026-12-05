@@ -71,7 +71,9 @@ void Voice::setParams(
 	timbre = timbre_;
 	timbreMod = timbreMod_;
 
-	baseQ = mMap(std::pow(decay_, 3.f), 1e-4f, 1000.f);
+	//baseQ = mMap(std::pow(decay_, 3.f), 1e-4f, 1000.f);
+
+	decay = decay_;
 
 	// Exciter params
 	velocity = velocity_;
@@ -187,7 +189,7 @@ float Voice::process(float sampleTime) {
 
 
 	// Compute resonators
-	bank.setParams(outputPitch, position, baseQ, timbre, timbreMod, timbreType);
+	bank.setParams(outputPitch, position, decay, timbre, timbreMod, timbreType);
 	float out = bank.process(excitation);
 	
 	// Poly voice envelope

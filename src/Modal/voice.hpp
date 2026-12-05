@@ -84,7 +84,8 @@ protected:
 
 	float pitch = -1.f;
 	float position = 0.f; 
-	float baseQ = 0.f; 
+	float decay = 0.f;
+	//float baseQ = 0.f; 
 	float timbre = 0.f; 
 	float timbreMod = 0.f; 
 	float prevTimbreSelectValue = 0.f;
