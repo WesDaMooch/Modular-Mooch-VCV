@@ -20,6 +20,10 @@ public:
 	};
 
 
+    void setSampleRate(int sampleRate_) {
+        sampleRate = std::max(sampleRate_, 1);
+    }
+
 	DecayResponse() {
 		const float f = 220.f;
 		for (int i = 0; i < MAX_MODES; i++)
@@ -67,26 +71,21 @@ protected:
 
 	void compute(std::array<float, MAX_MODES>& frequencies) {
 
-        // String-specific base decay: T60 of the lowest-loss behaviour, in seconds
+        // Plaits / Rings style?
         if (type == Type::STRING) {
-            const float stringT60 = mMap(baseDecay, 0.05f, 20.f);
+            const float decayQ = mMap(std::pow(baseDecay, 2.f), 1e-4f, 3000.f);
+            const float qLoss = mMap(paramA, 0.2f, 1.f);
+            const float refFreq = 1000.f; // TODO: use samplerate?
 
-            const float b0 = 6.91f / stringT60;       // 1/s
-            const float b1 = (1.f - paramA) * 5.f;    // 1/s per kHz
-            const float b2 = (1.f - paramB) * 2.f;    // 1/s per kHz^2
-
+            float qBase = decayQ;
             for (int i = 0; i < MAX_MODES; i++) {
-                const float f = frequencies[i];
-                const float fk = f * 0.001f;
-                const float sigma = b0 + b1 * fk + b2 * fk * fk;   // true decay rate
-
-                q[i] = (f > 0.f) ? float(M_PI) * f / sigma : minQ; // Q = pi*f/sigma
+                q[i] = 1.f + (frequencies[i] / refFreq) * qBase;
+                qBase *= qLoss;
             }
-
-            maxQ = 1e5f;   // ????
+            maxQ = 1e5f;
             return;
         }
-     
+
         // Filter shape responses //
         const float filterBaseDecay = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
         const float maxCutoffFreq = 6000.f;
@@ -132,6 +131,8 @@ protected:
             }
         }
 	}
+
+    float sampleRate = 48000.f;
 
     float minQ = 1e-4f;
     float maxQ = 1000.f;

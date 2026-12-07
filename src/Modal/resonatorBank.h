@@ -21,11 +21,14 @@ public:
 			m.svf.Init();
 	}
 
-	void setSampleRate(int sampleRate) {
-		this->sampleRate = std::max(sampleRate, 1);
-		maxFreq = this->sampleRate * 0.49f;
-		freqSmoothCoef = 1.f - std::exp(-1.f / (freqSmoothTime * this->sampleRate));
-		weightSmoothCoef = 1.f - std::exp(-1.f / (weightSmoothTime * this->sampleRate));
+	void setSampleRate(int sampleRate_) {
+		sampleRate = std::max(sampleRate_, 1);
+
+		maxFreq = sampleRate * 0.49f;
+		freqSmoothCoef = 1.f - std::exp(-1.f / (freqSmoothTime * sampleRate));
+		weightSmoothCoef = 1.f - std::exp(-1.f / (weightSmoothTime * sampleRate));
+
+		decayResponse.setSampleRate(sampleRate);
 	}
 
 	// Idempotent, cheap to call whenever the dial moves
