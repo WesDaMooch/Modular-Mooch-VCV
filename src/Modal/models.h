@@ -67,27 +67,37 @@ public:
 		return mClamp(q[modeIdx], minQ, maxQ);
 	}
 
+    DecayResponse::Type getType() const {
+        return type;
+    }
+
 protected:
 
 	void compute(std::array<float, MAX_MODES>& frequencies) {
 
-        // Plaits / Rings style?
-        if (type == Type::STRING) {
-            const float decayQ = mMap(std::pow(baseDecay, 2.f), 1e-4f, 3000.f);
-            const float qLoss = mMap(paramA, 0.2f, 1.f);
-            const float refFreq = 1000.f; // TODO: use samplerate?
+        // TODO: Could just now make in const
+        const float baseQ = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
 
-            float qBase = decayQ;
+        // Rings style
+        if (type == Type::STRING) {
+            const float qLoss = mMap(paramA, 0.2f, 1.f); // 0.2 lowest
+            const float f0 = std::max(frequencies[0], 20.f);
+
+            float qBase = baseQ; // TODO: bad names
+
+            float highest = minQ;
             for (int i = 0; i < MAX_MODES; i++) {
-                q[i] = 1.f + (frequencies[i] / refFreq) * qBase;
+                q[i] = std::max((frequencies[i] / f0) * qBase, minQ);
+                highest = std::max(highest, q[i]);
                 qBase *= qLoss;
             }
-            maxQ = 1e5f;
+
+            maxQ = highest;  
             return;
         }
 
         // Filter shape responses //
-        const float filterBaseDecay = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
+        const float filterBaseDecay = baseQ;
         const float maxCutoffFreq = 6000.f;
         const float cutoff = 20.f * std::pow(maxCutoffFreq / 20.f, paramA);
         const float resonance = std::pow(paramB, 4.f);
@@ -132,7 +142,7 @@ protected:
         }
 	}
 
-    float sampleRate = 48000.f;
+    float sampleRate = 48000.f; // TODO: not used
 
     float minQ = 1e-4f;
     float maxQ = 1000.f;

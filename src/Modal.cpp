@@ -119,6 +119,46 @@ struct Modal : Module
 		LIGHTS_LEN
 	};
 
+
+	struct TimbreSelect : ParamQuantity {
+		std::string getDisplayValueString() override {
+
+			std::string s = "";
+
+			auto* m = static_cast<Modal*>(module);
+
+			if (!m) return s;
+			if (m->latestVoiceIdx < 0 || m->latestVoiceIdx >= NUM_VOICES) return s;
+
+			Voice* v = &m->voices[m->latestVoiceIdx];
+
+			if (!v) return s; // TODO: Is this needed
+
+			switch (v->getType()) {
+			case DecayResponse::Type::STRING:
+				s = "String";
+				break;
+			case DecayResponse::Type::LOWPASS_SECOND_ORDER:
+				s = "Lowpass";
+				break;
+			case DecayResponse::Type::HIGHPASS_SECOND_ORDER:
+				s = "Highpass";
+				break;
+			case DecayResponse::Type::BANDPASS_SECOND_ORDER:
+				s = "Bandpass";
+				break;
+			case DecayResponse::Type::NUM_TYPES:
+			default:
+				break;
+			}
+
+			return s;
+		}
+
+		// Suppress behaviour
+		void setDisplayValueString(std::string s) override {}
+	};
+
 	int srate = 48000; 
 
 	std::array<Voice, NUM_VOICES> voices;
@@ -141,7 +181,7 @@ struct Modal : Module
 	// Not used
 	float feedback = 0.f;
 	float feedbackParam = 0.f;
-
+	
 	Modal() {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		// Parameters
@@ -156,7 +196,7 @@ struct Modal : Module
 		configParam(DECAY_PARAM, 0.f, 1.f, 0.5f, "Decay"); 
 		configParam(TIMBRE_PARAM, 0.f, 1.f, 0.5f, "Timbre");
 		configParam(TIMBRE_MOD_PARAM, 0.f, 1.f, 0.5f, "Timbre Mod");
-		configParam(TIMBRE_SELECT_PARAM, -INFINITY, +INFINITY, 0.f, "Timbre Select");
+		configParam<TimbreSelect>(TIMBRE_SELECT_PARAM, -INFINITY, +INFINITY, 0.f, "Timbre Select");
 		configParam(PUNCH_AMOUNT_PARAM, 0.f, 1.f, 0.f, "Punch Amount");
 		configParam(PUNCH_DECAY_PARAM, 0.f, 1.f, 0.f, "Punch Decay");
 		configButton(MUFFLE_PARAM, "Muffle");
@@ -204,8 +244,8 @@ struct Modal : Module
 
 	}
 
-	
 	void process(const ProcessArgs& args) override {
+
 
 		float modelParam = params[STRUCTURE_PARAM].getValue();
 

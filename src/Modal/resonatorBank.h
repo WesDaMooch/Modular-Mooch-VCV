@@ -16,6 +16,8 @@ public:
 	// per this many samples, and only when something changed.
 	static constexpr int CONTROL_INTERVAL = 16;
 
+	DecayResponse decayResponse;
+
 	ResonatorBank() {
 		for (Resonator& m : resonators)
 			m.svf.Init();
@@ -238,7 +240,6 @@ private:
 	}
 
 	std::array<Resonator, MAX_MODES> resonators;
-	DecayResponse decayResponse;
 
 	int sampleRate = 48000;
 	float maxFreq = 20000.f;

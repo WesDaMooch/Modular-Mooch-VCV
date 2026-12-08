@@ -42,6 +42,8 @@ public:
 	void noteOn(float punchAmount_, float punchDecay_);
 	float process(float sampleTime);
 
+	DecayResponse::Type getType() const;
+
 protected:
 	void deactivate();
 

@@ -226,3 +226,7 @@ float Voice::process(float sampleTime) {
 	
 	return out * 0.5f; //* outputScaler;
 }
+
+DecayResponse::Type Voice::getType() const {
+	return bank.decayResponse.getType();
+}
