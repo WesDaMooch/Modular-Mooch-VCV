@@ -199,7 +199,7 @@ private:
 		return sum / double(steps);
 	}
 
-	std::array<float, NUM_DRUM_MODES> ratio = {};
-	std::array<std::array<float, LUT_SIZE>, NUM_DRUM_MODES> rootsLut = {};
+	std::array<float, NUM_DRUM_ROOTS> ratio = {};
+	std::array<std::array<float, LUT_SIZE>, NUM_DRUM_ROOTS> rootsLut = {};
 	float maxFreq = 20000.f;
 };
