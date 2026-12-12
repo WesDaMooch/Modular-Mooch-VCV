@@ -56,7 +56,7 @@ void Voice::setParams(
 	if (timbreSelectDelta != 0) {
 		prevTimbreSelectValue += timbreSelectDelta * TIMBRE_SELECT_INDENT;
 
-		const int numTypes = static_cast<int>(DecayResponse::Type::NUM_TYPES);
+		const int numTypes = static_cast<int>(DecayEngine::Type::NUM_TYPES);
 		int typeIndex = static_cast<int>(timbreType) + timbreSelectDelta;
 
 		while (typeIndex < 0)
@@ -65,15 +65,13 @@ void Voice::setParams(
 		while (typeIndex >= numTypes)
 			typeIndex -= numTypes;
 
-		timbreType = static_cast<DecayResponse::Type>(typeIndex);
+		timbreType = static_cast<DecayEngine::Type>(typeIndex);
 	}
 
+	// Timbre
+	decay = decay_;
 	timbre = timbre_;
 	timbreMod = timbreMod_;
-
-	//baseQ = mMap(std::pow(decay_, 3.f), 1e-4f, 1000.f);
-
-	decay = decay_;
 
 	// Exciter params
 	velocity = velocity_;
@@ -227,6 +225,7 @@ float Voice::process(float sampleTime) {
 	return out * 0.5f; //* outputScaler;
 }
 
-DecayResponse::Type Voice::getType() const {
-	return bank.decayResponse.getType();
+// UI getter
+DecayEngine::Type Voice::getType() const {
+	return bank.decayEngine.getType();
 }

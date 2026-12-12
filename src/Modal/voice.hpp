@@ -8,7 +8,6 @@
 #pragma once
 #include "common.hpp"
 #include "exciter2.h"
-#include "models.h"
 #include "resonatorBank.h"
 #include "../dsp/asr.hpp"
 
@@ -42,7 +41,7 @@ public:
 	void noteOn(float punchAmount_, float punchDecay_);
 	float process(float sampleTime);
 
-	DecayResponse::Type getType() const;
+	DecayEngine::Type getType() const;
 
 protected:
 	void deactivate();
@@ -76,23 +75,24 @@ protected:
 	// Model //
 	WaveformModel waveformModel;
 	StringModel stringModel;
-	BeamModel beamModel;
+	//BeamModel beamModel;
+	DrumModel drumModel;
 
 	std::array<BaseModel*, NUM_MODELS> models = {
 		&waveformModel,
 		&stringModel,
-		&beamModel
+		//&beamModel,
+		&drumModel
 	};
 
 	float pitch = -1.f;
 	float position = 0.f; 
 	float decay = 0.f;
-	//float baseQ = 0.f; 
 	float timbre = 0.f; 
 	float timbreMod = 0.f; 
 	float prevTimbreSelectValue = 0.f;
 	float TIMBRE_SELECT_INDENT = 1.f / 15.f;
-	DecayResponse::Type timbreType = DecayResponse::Type::LOWPASS_SECOND_ORDER;
+	DecayEngine::Type timbreType = DecayEngine::Type::RINGS;
 	float modelSelect = -1.f;      
 
 	// Punch //

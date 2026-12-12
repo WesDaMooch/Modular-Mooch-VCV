@@ -1,178 +1,26 @@
 
 #pragma once
 #include <array>
-#include <algorithm> // for std::equal in decayResopnse
 #include <cmath>
 #include "common.hpp"
 
 
 static constexpr int NUM_MODELS = 3;
 
-// TODO: move to seperate file
-class DecayResponse {
-public:
-	enum class Type {
-		STRING,
-		LOWPASS_SECOND_ORDER,
-		BANDPASS_SECOND_ORDER,
-		HIGHPASS_SECOND_ORDER,
-		NUM_TYPES
-	};
-
-
-    void setSampleRate(int sampleRate_) {
-        sampleRate = std::max(sampleRate_, 1);
-    }
-
-	DecayResponse() {
-		const float f = 220.f;
-		for (int i = 0; i < MAX_MODES; i++)
-			latestFrequenies[i] = f * (i + 1);
-
-		compute(latestFrequenies);
-	}
-
-	void set(float baseDecay_, float paramA_, float paramB_, Type type_,
-		std::array<float, MAX_MODES>& frequencies) {
-
-		bool update = false;
-
-		baseDecay_ = mClamp(baseDecay_, 0.f, 1.f);
-		paramA_ = mClamp(paramA_, 0.f, 1.f);
-		paramB_ = mClamp(paramB_, 0.f, 1.f);
-
-		if (baseDecay_ != baseDecay ||
-			paramA_ != paramA || 
-			paramB_ != paramB || 
-			type_ != type) {
-
-			baseDecay = baseDecay_;
-			paramA = paramA_;
-			paramB = paramB_;
-			type = type_;
-			update = true;
-		}
-
-		if (!std::equal(frequencies.begin(), frequencies.end(), latestFrequenies.begin())) {
-			latestFrequenies = frequencies;
-			update = true;
-		}
-
-		if (update)
-			compute(latestFrequenies);
-	}
-
-	float get(int modeIdx) const {
-		modeIdx = mClamp(modeIdx, 0, MAX_MODES - 1);
-		return mClamp(q[modeIdx], minQ, maxQ);
-	}
-
-    DecayResponse::Type getType() const {
-        return type;
-    }
-
-protected:
-
-	void compute(std::array<float, MAX_MODES>& frequencies) {
-
-        // TODO: Could just now make in const
-        const float baseQ = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
-
-        // Rings style
-        if (type == Type::STRING) {
-            const float qLoss = mMap(paramA, 0.2f, 1.f); // 0.2 lowest
-            const float f0 = std::max(frequencies[0], 20.f);
-
-            float qBase = baseQ; // TODO: bad names
-
-            float highest = minQ;
-            for (int i = 0; i < MAX_MODES; i++) {
-                q[i] = std::max((frequencies[i] / f0) * qBase, minQ);
-                highest = std::max(highest, q[i]);
-                qBase *= qLoss;
-            }
-
-            maxQ = highest;  
-            return;
-        }
-
-        // Filter shape responses //
-        const float filterBaseDecay = baseQ;
-        const float maxCutoffFreq = 6000.f;
-        const float cutoff = 20.f * std::pow(maxCutoffFreq / 20.f, paramA);
-        const float resonance = std::pow(paramB, 4.f);
-
-        float filterQ = 1.f;
-        switch (type) {
-        case Type::LOWPASS_SECOND_ORDER:
-        case Type::HIGHPASS_SECOND_ORDER:
-            filterQ = mMap(resonance, 0.7071f, 50.f);
-            maxQ = filterBaseDecay * filterQ;
-            break;
-        case Type::BANDPASS_SECOND_ORDER:
-            filterQ = mMap(resonance, 0.5f, 10.f);
-            maxQ = filterBaseDecay;           
-            break;
-        default:
-            break;
-        }
-
-        maxQ = std::max(maxQ, minQ);    // min <= max
-
-        for (int i = 0; i < MAX_MODES; i++) {
-            const float ratio = frequencies[i] / cutoff;
-            const float a = 1.f - ratio * ratio;
-            const float b = ratio / filterQ;
-            const float denominator = std::sqrt(a * a + b * b);
-
-            switch (type) {
-            case Type::LOWPASS_SECOND_ORDER:
-                q[i] = (1.f / denominator) * filterBaseDecay;
-                break;
-            case Type::BANDPASS_SECOND_ORDER:
-                q[i] = (b / denominator) * filterBaseDecay;
-                break;
-            case Type::HIGHPASS_SECOND_ORDER:
-                q[i] = (ratio * ratio / denominator) * filterBaseDecay;
-                break;
-            default:
-                q[i] = 0.f;
-                break;
-            }
-        }
-	}
-
-    float sampleRate = 48000.f; // TODO: not used
-
-    float minQ = 1e-4f;
-    float maxQ = 1000.f;
-
-	float baseDecay = 1e-4f;
-	float paramA = 0.f;
-	float paramB = 0.f;
-	Type type = Type::STRING;
-
-	std::array<float, MAX_MODES> q{};
-	std::array<float, MAX_MODES> latestFrequenies{};
+// TODO: Could add this sort of thing for the models?
+/*
+enum class Type {
+    LOWPASS_SECOND_ORDER,
+    BANDPASS_SECOND_ORDER,
+    HIGHPASS_SECOND_ORDER,
+    NUM_TYPES
 };
-
-
-
-
-
+*/
+// Or each model holds its own type?
+// Or a its own name string - if used in UI?
 
 class BaseModel {
 public:
-	// TODO: Could add this sort of thing for the models?
-	/*
-	enum class Type {
-		LOWPASS_SECOND_ORDER,
-		BANDPASS_SECOND_ORDER,
-		HIGHPASS_SECOND_ORDER,
-		NUM_TYPES
-	};
-	*/
-
     virtual ~BaseModel() = default;
 
     virtual void setSamplerate(int samplerate) = 0;
@@ -182,13 +30,13 @@ public:
 
 
 class StringModel : public BaseModel {
+    // Harmonic
 public:
     void setSamplerate(int samplerate) override {
         maxFreq = std::max(samplerate, 1) * 0.49f;
     }
 
     float frequency(int mode, float pitch) const override {
-		// Harmonic
         const float f = mClamp(pitch, 20.f, maxFreq) * float(mode + 1);
         return f > maxFreq ? 0.f : f;
     }
@@ -204,13 +52,14 @@ private:
 
 
 class WaveformModel : public BaseModel {
+    // TODO: INFO - From a paper on Modal synthesis (localy downloaded)
+    // Harmonic
 public:
 	void setSamplerate(int samplerate) override {
 		maxFreq = std::max(samplerate, 1) * 0.49f;
 	}
 
 	float frequency(int mode, float pitch) const override {
-		// Harmonic
 		const float f = mClamp(pitch, 20.f, maxFreq) * float(mode + 1);
 		return f > maxFreq ? 0.f : f;
 	}
@@ -229,9 +78,10 @@ private:
 
 
 class BeamModel : public BaseModel {
+    // From Natan Ho - Exploring Modal Synthesis
+    // Harmonic / inharmonic?
 public:
     BeamModel() {
-        // From Natan Ho - Exploring Modal Synthesis
         // Normalised frequency ratio (fk) proportional to f0
 
         //const float freeFundamentalRoot = 1.50561873f;
@@ -272,4 +122,84 @@ private:
     float maxFreq = 20000.f;
     //std::array<float, MAX_MODES> freeBeamRoot = {};
     std::array<float, MAX_MODES> cantBeamRoot = {};
+};
+
+
+class DrumModel : public BaseModel {
+	// Circular membrane (drum)
+	//
+	// Philip Mryers' JS from Ersatz' Max\MSP patch
+	// TODO: Add strike angle to part of position dial
+public:
+	DrumModel() {
+		for (int i = 0; i < NUM_DRUM_ROOTS; i++) {
+			ratio[i] = float(roots[i].value / roots[0].value);
+
+			for (int k = 0; k < LUT_SIZE; k++) {
+				const double r = double(k) / double(LUT_SIZE - 1);
+				rootsLut[i][k] = float(besselJ(roots[i].order, roots[i].value * r));
+			}
+		}
+	}
+
+	void setSamplerate(int samplerate) override {
+		maxFreq = std::max(samplerate, 1) * 0.49f;
+	}
+
+	float frequency(int mode, float pitch) const override {
+		if (mode >= NUM_DRUM_ROOTS)
+			return 0.f;
+
+		const float f = mClamp(pitch, 20.f, maxFreq) * ratio[mode];
+		return f > maxFreq ? 0.f : f;
+	}
+
+	float weight(int mode, float frequency, float position) const override {
+		if (mode >= NUM_DRUM_ROOTS)
+			return 0.f;
+
+		const float r = mMap(position, 0.f, 0.90f);
+
+		const float x = r * float(LUT_SIZE - 1);
+		const int k = std::min(int(x), LUT_SIZE - 2);
+
+		return mInterp(x - float(k), rootsLut[mode][k], rootsLut[mode][k + 1]);
+	}
+
+private:
+	static constexpr int NUM_DRUM_ROOTS = 24;
+	static constexpr int LUT_SIZE = 256;
+
+	struct DrumRoot {
+		int order;
+		double value;
+	};
+
+	// Bessel roots
+	// https://mathworld.wolfram.com/BesselFunctionZeros.html
+	// https://math.libretexts.org/Bookshelves/Differential_Equations/A_First_Course_in_Differential_Equations_for_Scientists_and_Engineers_%28Herman%29/04%3A_Series_Solutions/4.06%3A_Bessel_Functions
+	std::array<DrumRoot, NUM_DRUM_ROOTS> roots = { {
+		{0, 2.4048},  {1, 3.8317},  {2, 5.1356},  {0, 5.5201},
+		{3, 6.3802},  {1, 7.0156},  {4, 7.5883},  {2, 8.4172},
+		{0, 8.6537},  {5, 8.7715},  {3, 9.7610},  {6, 9.9361},
+		{1, 10.1735}, {4, 11.0647}, {7, 11.0864}, {2, 11.6198},
+		{0, 11.7915}, {8, 12.2251}, {5, 12.3386}, {3, 13.0152},
+		{1, 13.3237}, {9, 13.3543}, {6, 13.5893}, {4, 14.3725}
+	} };
+
+	static double besselJ(int n, double x) {
+		const int steps = 64;
+		double sum = 0.0;
+
+		for (int k = 0; k < steps; k++) {
+			const double t = 2.0 * M_PI * double(k) / double(steps);
+			sum += std::cos(double(n) * t - x * std::sin(t));
+		}
+
+		return sum / double(steps);
+	}
+
+	std::array<float, NUM_DRUM_MODES> ratio = {};
+	std::array<std::array<float, LUT_SIZE>, NUM_DRUM_MODES> rootsLut = {};
+	float maxFreq = 20000.f;
 };

@@ -7,6 +7,7 @@
 #include <cmath>
 #include "common.hpp"
 #include "models.h"
+#include "decay.h"
 #include "stmlib/dsp/filter.h"
 
 
@@ -16,7 +17,7 @@ public:
 	// per this many samples, and only when something changed.
 	static constexpr int CONTROL_INTERVAL = 16;
 
-	DecayResponse decayResponse;
+	DecayEngine decayEngine;
 
 	ResonatorBank() {
 		for (Resonator& m : resonators)
@@ -30,7 +31,7 @@ public:
 		freqSmoothCoef = 1.f - std::exp(-1.f / (freqSmoothTime * sampleRate));
 		weightSmoothCoef = 1.f - std::exp(-1.f / (weightSmoothTime * sampleRate));
 
-		decayResponse.setSampleRate(sampleRate);
+		decayEngine.setSampleRate(sampleRate);
 	}
 
 	// Idempotent, cheap to call whenever the dial moves
@@ -48,7 +49,7 @@ public:
 	}
 
 	void setParams(float pitch_, float position_, float decay_,
-		float timbre_, float timbreMod_, DecayResponse::Type type_) {
+		float timbre_, float timbreMod_, DecayEngine::Type type_) {
 
 		if (pitch_ != pitch || position_ != position || decay_ != decay ||
 			timbre_ != timbre || timbreMod_ != timbreMod || type_ != timbreType) {
@@ -101,11 +102,11 @@ public:
 			}
 
 			out += r.weight * r.svf.Process<stmlib::FILTER_MODE_BAND_PASS>(in);
-			//out += r.weight * r.svf.Process<stmlib::FILTER_MODE_BAND_PASS_NORMALIZED>(in);
 		}
 
 		return out;
 	}
+
 
 	// TODO: is this ever called
 	void reset() {
@@ -187,7 +188,7 @@ private:
 		}
 
 		// Decay response (recomputes only if its inputs changed)
-		decayResponse.set(decay, timbre, timbreMod, timbreType, freqs);
+		decayEngine.set(decay, timbre, timbreMod, timbreType, freqs);
 
 		float energy = 0.f;
 
@@ -203,7 +204,7 @@ private:
 				continue;
 			}
 
-			const float q = decayResponse.get(i);
+			const float q = decayEngine.get(i);
 
 			const bool starting = (r.targetFreq <= 0.f) || snap;
 
@@ -249,8 +250,7 @@ private:
 	float decay = 0.f;
 	float timbre = 0.f;
 	float timbreMod = 0.f;
-	DecayResponse::Type timbreType = DecayResponse::Type::STRING;
-
+	DecayEngine::Type timbreType = DecayEngine::Type::RINGS;
 
 	// Frequency
 	static constexpr float freqSmoothTime = 0.001f;	// 1 ms

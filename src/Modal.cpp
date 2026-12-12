@@ -29,11 +29,6 @@
 // 
 // Drum (circular - bessel func)
 
-// I think the timbre dial (maybe rename tone) 
-// should act more like a material selector
-// full left only f0 -> 808/909 Kick/Tom thing -> dense stone 
-// -> wood -> metal -> glass -> full right lower harmonics are muted 
-
 // FILTERS
 // The conventional resonant filter in modal synthesis is designed by taking 
 // a two-pole complex resonator and digitizing it with the Impulse-Invariant Transform. 
@@ -46,15 +41,17 @@
 // Moog Ladder?
 // How will this change the sound
 
+// Bridge and body loss modelled when coupled body resonator is added
 // Feedback amound though coupling filter and body resonator
 
-// Randomness (see max msp book) on the amplitudes and q of modes
+// Randomness (see max msp book) on the amplitudes and q of modes ??
 
 // TODO:
 // Body resonitors (shell) 
 // https://ccrma.stanford.edu/~jos/jnmr/Body_Resonators.html
 // Guitar / violin 
 // Piano soundboard
+// Piano strings (comb filters like Rings?)
 // Voice formants?
 
 // Piano hammer model https://ccrma.stanford.edu/~jos/jnmr/Pianos.html
@@ -65,15 +62,10 @@
 // Old (0s Mackie desk style clipping?
 // Per harmonic soft clipping?
 
-// Punch
-// Pitch env, Amount and decay
-
-// use normalize q input 0? meh
-
-// Very small amount of slew on the pitch to stop filter click?
-// or is this just the limiation of a biquad
-
-
+// Return of the muffle / soft attack button?
+// - Stagger the exciter
+// - Switching the polarity of the bandpass filters, how is this not going to click? 
+// - Switch polarity of exciter per mode
 struct Modal : Module
 {
 	enum ParamId
@@ -92,7 +84,7 @@ struct Modal : Module
 		TIMBRE_SELECT_PARAM,
 		PUNCH_AMOUNT_PARAM,
 		PUNCH_DECAY_PARAM,
-		MUFFLE_PARAM,
+		SOFT_ATTACK_PARAM,
 		PARAMS_LEN
 	};
 	enum InputId
@@ -132,22 +124,22 @@ struct Modal : Module
 
 			Voice* v = &m->voices[m->latestVoiceIdx];
 
-			if (!v) return s; // TODO: Is this needed
+			if (!v) return s; // TODO: Is this needed?
 
 			switch (v->getType()) {
-			case DecayResponse::Type::STRING:
-				s = "String";
+			case DecayEngine::Type::RINGS:
+				s = "Rings";
 				break;
-			case DecayResponse::Type::LOWPASS_SECOND_ORDER:
+			case DecayEngine::Type::LOWPASS_SECOND_ORDER:
 				s = "Lowpass";
 				break;
-			case DecayResponse::Type::HIGHPASS_SECOND_ORDER:
+			case DecayEngine::Type::HIGHPASS_SECOND_ORDER:
 				s = "Highpass";
 				break;
-			case DecayResponse::Type::BANDPASS_SECOND_ORDER:
+			case DecayEngine::Type::BANDPASS_SECOND_ORDER:
 				s = "Bandpass";
 				break;
-			case DecayResponse::Type::NUM_TYPES:
+			case DecayEngine::Type::NUM_TYPES:
 			default:
 				break;
 			}
@@ -168,15 +160,9 @@ struct Modal : Module
 	dsp::BooleanTrigger trigBoolean;
 	dsp::SchmittTrigger trigSchmitt;
 
-	// Old 
-	//Exciter exciter;
-	//ExciterParams exciterParams;
-	//StructureParams sParams;
-
 	// Not used
-	bool muffle = false;
-	dsp::BooleanTrigger muffleBoolean;
-	Ramp muffleRamp;
+	dsp::BooleanTrigger solfAttackBoolean;
+	//Ramp muffleRamp;
 
 	// Not used
 	float feedback = 0.f;
@@ -199,7 +185,7 @@ struct Modal : Module
 		configParam<TimbreSelect>(TIMBRE_SELECT_PARAM, -INFINITY, +INFINITY, 0.f, "Timbre Select");
 		configParam(PUNCH_AMOUNT_PARAM, 0.f, 1.f, 0.f, "Punch Amount");
 		configParam(PUNCH_DECAY_PARAM, 0.f, 1.f, 0.f, "Punch Decay");
-		configButton(MUFFLE_PARAM, "Muffle");
+		configButton(SOFT_ATTACK_PARAM, "Soft Attack");
 		// Inputs
 		configInput(TRIG_INPUT, "Trigger");
 		configInput(EXCITER_INPUT, "Exciter");
@@ -213,7 +199,7 @@ struct Modal : Module
 		configOutput(AUDIO_OUTPUT, "Output");
 		configOutput(DEBUG_OUTPUT, "Debug");
 
-		muffleRamp.setCurrentValue(1.f);
+		//muffleRamp.setCurrentValue(1.f);
 
 		onSampleRateChange();
 	}
@@ -286,6 +272,9 @@ struct Modal : Module
 		float punchAmount = 48.f * punchAmountParam * punchAmountParam;
 		float punchDecayParam = params[PUNCH_DECAY_PARAM].getValue();
 		float punchDecay = 2.f * punchDecayParam * punchDecayParam * punchDecayParam ; // Cubic
+
+		// A spare button
+		//bool softAttack = solfAttackBoolean.process(params[SOFT_ATTACK_PARAM].getValue());
 
 		// Set params
 		voices[latestVoiceIdx].setParams(
@@ -398,7 +387,7 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::TIMBRE_MOD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 60.f)), module, Modal::PUNCH_AMOUNT_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 80.f)), module, Modal::PUNCH_DECAY_PARAM));
-		//addParam(createParamCentered<VCVButton>(mm2px(Vec(30.0f, 60.0f)), module, Modal::MUFFLE_PARAM));
+		addParam(createParamCentered<VCVButton>(mm2px(Vec(30.0f, 60.0f)), module, Modal::SOFT_ATTACK_PARAM));
 
 
 		// Inputs
