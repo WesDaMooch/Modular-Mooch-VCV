@@ -73,16 +73,16 @@ protected:
 	float velocity = 0.f;
 
 	// Model //
+	DrumModel drumModel;
 	WaveformModel waveformModel;
 	StringModel stringModel;
-	//BeamModel beamModel;
-	DrumModel drumModel;
+	BeamModel beamModel;
 
 	std::array<BaseModel*, NUM_MODELS> models = {
+		&drumModel,
 		&waveformModel,
 		&stringModel,
-		//&beamModel,
-		&drumModel
+		&beamModel
 	};
 
 	float pitch = -1.f;

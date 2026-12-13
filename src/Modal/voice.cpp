@@ -41,8 +41,13 @@ void Voice::setParams(
 		const int base = std::min(int(x), NUM_MODELS - 2);
 		const float frac = x - float(base);
 
+		// Sine warp shaping - near single mode area is increased
+		// TODO: the 8.5 warp could be lowered when using fader ui element
+		// TODO: this is slow, use lut
+		const float blend = frac - 0.85f * std::sin(2.f * float(M_PI) * frac) / (2.f * float(M_PI));
+
 		for (int i = 0; i < MAX_MODES; i++)
-			bank.setModel(i, models[base], models[base + 1], frac);
+			bank.setModel(i, models[base], models[base + 1], blend);
 	}
 
 	// Model params

@@ -5,7 +5,7 @@
 #include "common.hpp"
 
 
-static constexpr int NUM_MODELS = 3;
+static constexpr int NUM_MODELS = 4;
 
 // TODO: Could add this sort of thing for the models?
 /*
@@ -84,20 +84,20 @@ public:
     BeamModel() {
         // Normalised frequency ratio (fk) proportional to f0
 
-        //const float freeFundamentalRoot = 1.50561873f;
+        const float freeFundamentalRoot = 1.50561873f;
         const float cantFundamentalRoot = 0.59686416f;
 
         for (int i = 0; i < MAX_MODES; i++) {
-            //float freeRoot = float(i) + 1.5f;
+            float freeRoot = float(i) + 1.5f;
             float cantRoot = float(i) + 0.5f;
 
-            //freeBeamRoot[i] = std::pow(freeRoot / freeFundamentalRoot, 2.f);
+            freeBeamRoot[i] = std::pow(freeRoot / freeFundamentalRoot, 2.f);
             cantBeamRoot[i] = std::pow(cantRoot / cantFundamentalRoot, 2.f);
         }
 
         // Override the first few modes with Natan Ho roots
-        //freeBeamRoot[0] = 1.f;
-        //freeBeamRoot[1] = std::pow(2.49975267f / freeFundamentalRoot, 2.f);
+        freeBeamRoot[0] = 1.f;
+        freeBeamRoot[1] = std::pow(2.49975267f / freeFundamentalRoot, 2.f);
 
         cantBeamRoot[0] = 1.f;
         cantBeamRoot[1] = std::pow(1.49417561f / cantFundamentalRoot, 2.f);
@@ -110,6 +110,7 @@ public:
 
     float frequency(int mode, float pitch) const override {
         const float f = mClamp(pitch, 20.f, maxFreq) * cantBeamRoot[mode];
+		//const float f = mClamp(pitch, 20.f, maxFreq) * freeBeamRoot[mode];
         return f > maxFreq ? 0.f : f;
     }
 
@@ -120,7 +121,7 @@ public:
 
 private:
     float maxFreq = 20000.f;
-    //std::array<float, MAX_MODES> freeBeamRoot = {};
+    std::array<float, MAX_MODES> freeBeamRoot = {};
     std::array<float, MAX_MODES> cantBeamRoot = {};
 };
 
@@ -129,7 +130,10 @@ class DrumModel : public BaseModel {
 	// Circular membrane (drum)
 	//
 	// Philip Mryers' JS from Ersatz' Max\MSP patch
-	// TODO: Add strike angle to part of position dial
+
+	// Additions:
+	// Use to seperate slightly deturned resonators per mode for sin and cos resonances,
+	// as a real drum head is not perfectly uniform.
 public:
 	DrumModel() {
 		for (int i = 0; i < NUM_DRUM_ROOTS; i++) {
@@ -158,7 +162,7 @@ public:
 		if (mode >= NUM_DRUM_ROOTS)
 			return 0.f;
 
-		const float r = mMap(position, 0.f, 0.90f);
+		const float r = mMap(position, 0.f, 0.85f);
 
 		const float x = r * float(LUT_SIZE - 1);
 		const int k = std::min(int(x), LUT_SIZE - 2);
@@ -167,7 +171,7 @@ public:
 	}
 
 private:
-	static constexpr int NUM_DRUM_ROOTS = 24;
+	static constexpr int NUM_DRUM_ROOTS = 24; 
 	static constexpr int LUT_SIZE = 256;
 
 	struct DrumRoot {
