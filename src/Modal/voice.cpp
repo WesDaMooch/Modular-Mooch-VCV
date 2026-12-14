@@ -20,7 +20,8 @@ void Voice::setSampleRate(int sampleRate) {
 }
 
 void Voice::setParams(
-	float model_,
+	float modelSelect_,
+	float modelSpread_,
 	float pitch_,
 	float timbre_,
 	float timbreMod_,
@@ -32,22 +33,40 @@ void Voice::setParams(
 	float exciterDensity_
 ) {
 	// Model //
-	model_ = mClamp(model_, 0.f, 1.f);
+	modelSelect_ = mClamp(modelSelect_, 0.f, 1.f);
+	modelSpread_ = mClamp(modelSpread_, 0.f, 1.f);
 
-	if (model_ != modelSelect) {
-		modelSelect = model_;
+	if (modelSelect_ != modelSelect || modelSpread_ != modelSpread) {
+		modelSelect = modelSelect_;
+		modelSpread = modelSpread_;
 
-		const float x = modelSelect * float(NUM_MODELS - 1);
-		const int base = std::min(int(x), NUM_MODELS - 2);
-		const float frac = x - float(base);
+		for (int i = 0; i < MAX_MODES; i++) {
 
-		// Sine warp shaping - near single mode area is increased
-		// TODO: the 8.5 warp could be lowered when using fader ui element
-		// TODO: this is slow, use lut
-		const float blend = frac - 0.85f * std::sin(2.f * float(M_PI) * frac) / (2.f * float(M_PI));
+			// Alternating linear model spread
+			float modePosition = 0.f;
 
-		for (int i = 0; i < MAX_MODES; i++)
+			if (i > 0) {
+				const int step = (i + 1) / 2;
+				const float direction = (i % 2) ? 1.f : -1.f;
+
+				modePosition = direction * float(step) / (MAX_MODES * 0.5f);
+			}
+
+			const float modeSelect = mClamp(modelSelect + modePosition * modelSpread, 0.f, 1.f);
+
+
+			// Sine warp shaping - near single mode area is increased
+			// TODO: the 8.5 warp could be lowered when using fader ui element
+			// TODO: this is slow, use lut
+			const float x = modeSelect * float(NUM_MODELS - 1);
+			const int base = std::min(int(x), NUM_MODELS - 2);
+			const float frac = x - float(base);
+
+			// Sine warp shaping
+			const float blend = frac - 0.85f * std::sin(2.f * float(M_PI) * frac) / (2.f * float(M_PI));
+
 			bank.setModel(i, models[base], models[base + 1], blend);
+		}
 	}
 
 	// Model params

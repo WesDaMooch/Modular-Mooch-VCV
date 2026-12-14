@@ -20,6 +20,7 @@ public:
 
 
     // Rings style brightness - Want paramA to also control the amount of overtones (weights)
+    // Auto? selects the modelled q for the current model?s
     // Modelled string
     // Modelled drum?
     // Roland drum (606/707/808/909)?

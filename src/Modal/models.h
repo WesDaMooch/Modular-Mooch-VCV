@@ -4,8 +4,11 @@
 #include <cmath>
 #include "common.hpp"
 
+// TODO: seperate cant and free beams
+// TODO: add rect plate model
 
-static constexpr int NUM_MODELS = 4;
+
+static constexpr int NUM_MODELS = 3;
 
 // TODO: Could add this sort of thing for the models?
 /*
@@ -124,6 +127,10 @@ private:
     std::array<float, MAX_MODES> freeBeamRoot = {};
     std::array<float, MAX_MODES> cantBeamRoot = {};
 };
+
+
+
+
 
 
 class DrumModel : public BaseModel {

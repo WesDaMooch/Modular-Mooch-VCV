@@ -21,7 +21,8 @@ public:
 	void setSampleRate(int sampleRate);
 
 	void setParams(
-		float model_,
+		float modelSelect_,
+		float modelSpread_,
 		float pitch_,
 		float timbre_,
 		float timbreMod_,
@@ -74,26 +75,31 @@ protected:
 
 	// Model //
 	DrumModel drumModel;
-	WaveformModel waveformModel;
+	//WaveformModel waveformModel;
 	StringModel stringModel;
 	BeamModel beamModel;
 
 	std::array<BaseModel*, NUM_MODELS> models = {
 		&drumModel,
-		&waveformModel,
+		//&waveformModel,
 		&stringModel,
 		&beamModel
 	};
 
+	float modelSelect = -1.f;
+	float modelSpread = 0.f;
+
+	// Params // 
 	float pitch = -1.f;
 	float position = 0.f; 
 	float decay = 0.f;
+
 	float timbre = 0.f; 
 	float timbreMod = 0.f; 
 	float prevTimbreSelectValue = 0.f;
 	float TIMBRE_SELECT_INDENT = 1.f / 15.f;
 	DecayEngine::Type timbreType = DecayEngine::Type::RINGS;
-	float modelSelect = -1.f;      
+
 
 	// Punch //
 	// Max 24 semitones range - 'midi' 

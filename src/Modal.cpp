@@ -66,6 +66,14 @@
 // - Stagger the exciter
 // - Switching the polarity of the bandpass filters, how is this not going to click? 
 // - Switch polarity of exciter per mode
+
+// Range (Spread) shapes:
+// Linear
+// Bell (Gausian / power curve)
+// Reverse bell
+// Split sections (block areas split apart)
+// Rand? 
+
 struct Modal : Module
 {
 	enum ParamId
@@ -76,7 +84,8 @@ struct Modal : Module
 		VELOCITY_PARAM,
 		PITCH_PARAM,
 		POSITION_PARAM,
-		STRUCTURE_PARAM,
+		MODEL_SELECT_PARAM,
+		MODEL_SPREAD_PARAM,
 		ATTACK_PARAM,
 		DECAY_PARAM,
 		TIMBRE_PARAM,
@@ -177,7 +186,8 @@ struct Modal : Module
 		configParam(VELOCITY_PARAM, 0.f, 1.f, 0.8f, "Velocity");
 		configParam(PITCH_PARAM, -54.f, 54.f, 0.f, "Pitch", " Hz", dsp::FREQ_SEMITONE, dsp::FREQ_C4);
 		configParam(POSITION_PARAM, 0.f, 1.f, 0.5f, "Position");
-		configParam(STRUCTURE_PARAM, 0.f, 1.f, 0.f, "Strutcure");
+		configParam(MODEL_SELECT_PARAM, 0.f, 1.f, 0.5f, "Model Select");
+		configParam(MODEL_SPREAD_PARAM, 0.f, 1.f, 0.f, "Model Spread");
 		configParam(ATTACK_PARAM, 0.f, 1.f, 0.f, "Attack");	
 		configParam(DECAY_PARAM, 0.f, 1.f, 0.5f, "Decay"); 
 		configParam(TIMBRE_PARAM, 0.f, 1.f, 0.5f, "Timbre");
@@ -233,7 +243,8 @@ struct Modal : Module
 	void process(const ProcessArgs& args) override {
 
 
-		float modelParam = params[STRUCTURE_PARAM].getValue();
+		float modelSelect = params[MODEL_SELECT_PARAM].getValue();
+		float modelSpread = params[MODEL_SPREAD_PARAM].getValue();
 
 		// Exciter params
 		bool velocityCvConnected = inputs[VELOCITY_INPUT].isConnected();
@@ -278,7 +289,8 @@ struct Modal : Module
 
 		// Set params
 		voices[latestVoiceIdx].setParams(
-			modelParam,
+			modelSelect,
+			modelSpread,
 			freq,
 			timbre,
 			timbreMod,
@@ -377,11 +389,12 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 100.0f)), module, Modal::EXCITER_DENSITY_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(30.0f, 40.0f)), module, Modal::VELOCITY_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 20.0f)), module, Modal::PITCH_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 40.f)), module, Modal::STRUCTURE_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 40.f)), module, Modal::MODEL_SELECT_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 100.f)), module, Modal::MODEL_SPREAD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 60.0f)), module, Modal::POSITION_PARAM));
 		//addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(80.0f, 80.0f)), module, Modal::ATTACK_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 80.0f)), module, Modal::DECAY_PARAM));
-
+	
 		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(80.f, 40.f)), module, Modal::TIMBRE_SELECT_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::TIMBRE_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::TIMBRE_MOD_PARAM));
@@ -391,14 +404,15 @@ struct ModalModuleWidget : ModuleWidget
 
 
 		// Inputs
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.0f, 40.0f)), module, Modal::TRIG_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.0f, 60.0f)), module, Modal::EXCITER_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(30.0f, 20.0f)), module, Modal::VELOCITY_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.0f, 20.0f)), module, Modal::PITCH_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.0f, 40.0f)), module, Modal::MORPH_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.0f, 60.0f)), module, Modal::POSITION_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.0f, 80.0f)), module, Modal::DECAY_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.0f, 100.0f)), module, Modal::TIMBRE_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.f, 40.f)), module, Modal::TRIG_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.f, 60.f)), module, Modal::EXCITER_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(30.f, 20.f)), module, Modal::VELOCITY_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 20.f)), module, Modal::PITCH_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 40.f)), module, Modal::MORPH_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 60.f)), module, Modal::POSITION_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 80.f)), module, Modal::DECAY_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(80.f, 20.f)), module, Modal::TIMBRE_INPUT));
+		
 		// Ouputs
 		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(80.f, 100.f)), module, Modal::AUDIO_OUTPUT));
 		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(100.f, 100.f)), module, Modal::DEBUG_OUTPUT));
