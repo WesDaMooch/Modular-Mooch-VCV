@@ -92,9 +92,9 @@ struct Modal : Module
 		MODEL_SPREAD_PARAM,
 		ATTACK_PARAM,
 		DECAY_PARAM,
-		TIMBRE_PARAM,
-		TIMBRE_MOD_PARAM,
 		TIMBRE_SELECT_PARAM,
+		TIMBRE_A_PARAM,
+		TIMBRE_B_PARAM,
 		PUNCH_AMOUNT_PARAM,
 		PUNCH_DECAY_PARAM,
 		SOFT_ATTACK_PARAM,
@@ -106,10 +106,10 @@ struct Modal : Module
 		EXCITER_INPUT,
 		VELOCITY_INPUT,
 		PITCH_INPUT,
-		MORPH_INPUT,
 		POSITION_INPUT,
 		DECAY_INPUT,
-		TIMBRE_INPUT,
+		TIMBRE_A_INPUT,
+		TIMBRE_B_INPUT,
 		INPUTS_LEN
 	};
 	enum OutputId
@@ -188,27 +188,34 @@ struct Modal : Module
 		configParam(EXCITER_TEXTURE_PARAM, 0.f, 1.f, 0.75f, "Exciter Texture");
 		configParam(EXCITER_DENSITY_PARAM, 0.f, 1.f, 0.f, "Exciter Density");
 		configParam(VELOCITY_PARAM, 0.f, 1.f, 0.8f, "Velocity");
+
 		configParam(PITCH_PARAM, -54.f, 54.f, 0.f, "Pitch", " Hz", dsp::FREQ_SEMITONE, dsp::FREQ_C4);
 		configParam(POSITION_PARAM, 0.f, 1.f, 0.5f, "Position");
 		configParam(MODEL_SELECT_PARAM, 0.f, 1.f, 0.5f, "Model Select");
 		configParam(MODEL_SPREAD_PARAM, 0.f, 1.f, 0.f, "Model Spread");
-		configParam(ATTACK_PARAM, 0.f, 1.f, 0.f, "Attack");	
+		configParam(ATTACK_PARAM, 0.f, 1.f, 0.f, "Attack");	//
 		configParam(DECAY_PARAM, 0.f, 1.f, 0.5f, "Decay"); 
-		configParam(TIMBRE_PARAM, 0.f, 1.f, 0.5f, "Timbre");
-		configParam(TIMBRE_MOD_PARAM, 0.f, 1.f, 0.5f, "Timbre Mod");
+
 		configParam<TimbreSelect>(TIMBRE_SELECT_PARAM, -INFINITY, +INFINITY, 0.f, "Timbre Select");
+		configParam(TIMBRE_A_PARAM, 0.f, 1.f, 0.5f, "Timbre A");
+		configParam(TIMBRE_B_PARAM, 0.f, 1.f, 0.5f, "Timbre B");
+
 		configParam(PUNCH_AMOUNT_PARAM, 0.f, 1.f, 0.f, "Punch Amount");
 		configParam(PUNCH_DECAY_PARAM, 0.f, 1.f, 0.f, "Punch Decay");
-		configButton(SOFT_ATTACK_PARAM, "Soft Attack");
+		configButton(SOFT_ATTACK_PARAM, "Soft Attack"); //
+
 		// Inputs
 		configInput(TRIG_INPUT, "Trigger");
 		configInput(EXCITER_INPUT, "Exciter");
 		configInput(VELOCITY_INPUT, "Velocity");
+
 		configInput(PITCH_INPUT, "1V/octave pitch");
-		configInput(MORPH_INPUT, "Morph CV");
 		configInput(POSITION_INPUT, "Position CV");
 		configInput(DECAY_INPUT, "Decay CV");
-		configInput(TIMBRE_INPUT, "Timbre CV");
+
+		configInput(TIMBRE_A_INPUT, "Timbre A CV");
+		configInput(TIMBRE_B_INPUT, "Timbre B CV");
+
 		// Outputs
 		configOutput(AUDIO_OUTPUT, "Output");
 		configOutput(DEBUG_OUTPUT, "Debug");
@@ -273,14 +280,14 @@ struct Modal : Module
 
 
 		// Timbre //
-		float timbreSelectParam = params[TIMBRE_SELECT_PARAM].getValue();
-		float timbreCv = inputs[TIMBRE_INPUT].getVoltage() * 0.1f;
-		float timbre = params[TIMBRE_PARAM].getValue() + timbreCv;
-		timbre = mClamp(timbre, 0.f, 1.f);
+		float timbreSelect = params[TIMBRE_SELECT_PARAM].getValue();
+		float timbreACv = inputs[TIMBRE_A_INPUT].getVoltage() * 0.1f;
+		float timbreA = params[TIMBRE_A_PARAM].getValue() + timbreACv;
+		timbreA = mClamp(timbreA, 0.f, 1.f);
 
-		float timbreModCv = inputs[MORPH_INPUT].getVoltage() * 0.1f;
-		float timbreMod = params[TIMBRE_MOD_PARAM].getValue() + timbreModCv;
-		timbreMod = mClamp(timbreMod, 0.f, 1.f);
+		float timbreBCv = inputs[TIMBRE_B_INPUT].getVoltage() * 0.1f;
+		float timbreB = params[TIMBRE_B_PARAM].getValue() + timbreBCv;
+		timbreB = mClamp(timbreB, 0.f, 1.f);
 
 		// Punch
 		float punchAmountParam = params[PUNCH_AMOUNT_PARAM].getValue();
@@ -296,9 +303,9 @@ struct Modal : Module
 			modelSelect,
 			modelSpread,
 			freq,
-			timbre,
-			timbreMod,
-			timbreSelectParam,
+			timbreA,
+			timbreB,
+			timbreSelect,
 			position,
 			decay,
 			velocity,
@@ -391,35 +398,39 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<VCVButton>(mm2px(Vec(10.0f, 20.0f)), module, Modal::TRIG_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 80.0f)), module, Modal::EXCITER_TEXTURE_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 100.0f)), module, Modal::EXCITER_DENSITY_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(30.0f, 40.0f)), module, Modal::VELOCITY_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(25.0f, 40.0f)), module, Modal::VELOCITY_PARAM));
+
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 20.0f)), module, Modal::PITCH_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 40.f)), module, Modal::MODEL_SELECT_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 100.f)), module, Modal::MODEL_SPREAD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 60.0f)), module, Modal::POSITION_PARAM));
-		//addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(80.0f, 80.0f)), module, Modal::ATTACK_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 80.0f)), module, Modal::DECAY_PARAM));
+		////addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(80.0f, 80.0f)), module, Modal::ATTACK_PARAM)); // Not used
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 100.0f)), module, Modal::DECAY_PARAM))
+			;
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::MODEL_SPREAD_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_SELECT_PARAM));
 	
-		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(80.f, 40.f)), module, Modal::TIMBRE_SELECT_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::TIMBRE_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::TIMBRE_MOD_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 60.f)), module, Modal::PUNCH_AMOUNT_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 80.f)), module, Modal::PUNCH_DECAY_PARAM));
-		addParam(createParamCentered<VCVButton>(mm2px(Vec(30.0f, 60.0f)), module, Modal::SOFT_ATTACK_PARAM));
+		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(140.f, 60.f)), module, Modal::TIMBRE_SELECT_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 40.f)), module, Modal::TIMBRE_A_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 60.f)), module, Modal::TIMBRE_B_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(140.f, 80.f)), module, Modal::PUNCH_AMOUNT_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 80.f)), module, Modal::PUNCH_DECAY_PARAM));
+		////addParam(createParamCentered<VCVButton>(mm2px(Vec(30.0f, 60.0f)), module, Modal::SOFT_ATTACK_PARAM)); // Not used
 
 
 		// Inputs
 		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.f, 40.f)), module, Modal::TRIG_INPUT));
 		addInput(createInputCentered<BananutBlack>(mm2px(Vec(10.f, 60.f)), module, Modal::EXCITER_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(30.f, 20.f)), module, Modal::VELOCITY_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 20.f)), module, Modal::PITCH_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 40.f)), module, Modal::MORPH_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 60.f)), module, Modal::POSITION_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(40.f, 80.f)), module, Modal::DECAY_INPUT));
-		addInput(createInputCentered<BananutBlack>(mm2px(Vec(80.f, 20.f)), module, Modal::TIMBRE_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(25.f, 20.f)), module, Modal::VELOCITY_INPUT));
+
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(50.f, 20.f)), module, Modal::PITCH_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(50.f, 60.f)), module, Modal::POSITION_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(50.f, 100.f)), module, Modal::DECAY_INPUT));
+
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(160.f, 20.f)), module, Modal::TIMBRE_A_INPUT));
+		addInput(createInputCentered<BananutBlack>(mm2px(Vec(140.f, 20.f)), module, Modal::TIMBRE_B_INPUT)); 
 		
 		// Ouputs
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(80.f, 100.f)), module, Modal::AUDIO_OUTPUT));
-		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(100.f, 100.f)), module, Modal::DEBUG_OUTPUT));
+		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(140.f, 110.f)), module, Modal::AUDIO_OUTPUT));
+		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(160.f, 110.f)), module, Modal::DEBUG_OUTPUT));
 	}
 	
 	void appendContextMenu(Menu* menu) override
