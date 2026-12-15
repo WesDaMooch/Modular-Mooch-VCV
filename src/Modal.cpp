@@ -25,9 +25,13 @@
 // 
 // Plate
 // https://www.acs.psu.edu/drussell/Demos/rect-membrane/rect-mem.html
-// 
-// 
-// Drum (circular - bessel func)
+
+
+// Model banks idea
+// Beams / plates / tubes - high inharmonic
+// String / waveforms - harmonic
+// Circle / rect membrane - low inharmonic
+
 
 // FILTERS
 // The conventional resonant filter in modal synthesis is designed by taking 

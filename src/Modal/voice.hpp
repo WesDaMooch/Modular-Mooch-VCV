@@ -75,15 +75,19 @@ protected:
 
 	// Model //
 	DrumModel drumModel;
+	//RectModel rectModel;
 	//WaveformModel waveformModel;
 	StringModel stringModel;
-	BeamModel beamModel;
+	FreeBeamModel freeBeamModel;
+	CantileverBeamModel cantileverBeamModel;
 
 	std::array<BaseModel*, NUM_MODELS> models = {
 		&drumModel,
+		//&rectModel,
 		//&waveformModel,
 		&stringModel,
-		&beamModel
+		&freeBeamModel,
+		&cantileverBeamModel
 	};
 
 	float modelSelect = -1.f;
