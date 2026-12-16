@@ -213,11 +213,12 @@ float Voice::process(float sampleTime) {
 	// Compute resonators
 	bank.setParams(outputPitch, position, decay, timbre, timbreMod, timbreType);
 	float out = bank.process(excitation);
-	
+
+
 	// Poly voice envelope
 	float envelope = ampEnvelope.process();
 
-	if (ampEnvelope.getValue() <= 0.f)
+	if (voiceOrder != 0 && ampEnvelope.getValue() <= 0.f)
 		deactivate();
 
 	out *= envelope;
@@ -243,7 +244,7 @@ float Voice::process(float sampleTime) {
 		quietTime = 0.0f;
 	}
 
-	if (quietTime >= sleepTime)
+	if (voiceOrder != 0 && quietTime >= sleepTime)
 		deactivate();
 	
 	return out * 0.5f; //* outputScaler;
@@ -252,4 +253,12 @@ float Voice::process(float sampleTime) {
 // UI getter
 DecayEngine::Type Voice::getType() const {
 	return bank.decayEngine.getType();
+}
+
+void Voice::getResonatorValues(
+	std::array<float, MAX_MODES>& f,
+	std::array<float, MAX_MODES>& w,
+	std::array<float, MAX_MODES>& q) {
+
+	bank.getResonatorValues(f, w, q);
 }

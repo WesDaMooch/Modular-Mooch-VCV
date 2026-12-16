@@ -180,7 +180,16 @@ struct Modal : Module
 	// Not used
 	float feedback = 0.f;
 	float feedbackParam = 0.f;
-	
+
+	// UI
+	static constexpr float UI_FPS = 30.f;
+	int uiUpdateCounter = 0;
+	int uiUpdateInterval = 1600;	
+
+	std::array<float, MAX_MODES> uiFreqs = {};
+	std::array<float, MAX_MODES> uiWeights = {};
+	std::array<float, MAX_MODES> uiQs = {};
+
 	Modal() {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		// Parameters
@@ -379,7 +388,78 @@ struct Modal : Module
 
 		// Debug
 		outputs[DEBUG_OUTPUT].setVoltage(voices[latestVoiceIdx].getDebugOutput());
+
+		// UI update
+		if (++uiUpdateCounter >= uiUpdateInterval) {
+			uiUpdateCounter = 0;
+			
+			voices[latestVoiceIdx].getResonatorValues(uiFreqs, uiWeights, uiQs);
+		}
 	}		
+};
+
+
+// UI screen thing
+
+
+struct ModalDisplay : TransparentWidget {
+	Modal* module = nullptr;
+
+	ModalDisplay(Modal* m, Vec pos, Vec size) {
+		module = m;
+
+		box.pos = pos;
+		box.size = size; 
+	}
+	
+	void drawModes(const DrawArgs& args) {
+		if (!module)
+			return;
+
+		std::array<float, MAX_MODES>& f = module->uiFreqs;
+		std::array<float, MAX_MODES>& w = module->uiWeights;
+		std::array<float, MAX_MODES>& q = module->uiQs;
+
+		// Draw a line per mode
+		for (int i = 0; i < MAX_MODES; i++) {
+
+			// Convert freq to vertical px
+			float freq = mClamp(f[i], 20.f, 20000.f);
+			float normalized = std::log(freq / 20.f) / std::log(20000.f / 20.f);
+			float y = box.size.y * (1.f - normalized);
+
+			// Convert weight to horizontal px
+			float length = box.size.x * std::abs(w[i]);
+
+			// Convert q to alpha
+			float alpha = mClamp(q[i], 0.f, 1000.f) * 0.001f;
+
+			nvgBeginPath(args.vg);
+			nvgMoveTo(args.vg, 0.f, y);
+			nvgLineTo(args.vg, length, y);
+
+			nvgStrokeWidth(args.vg, 2.f);
+			nvgStrokeColor(args.vg, nvgRGBA(255, 255, 255, (int)(255.f * alpha)));
+			nvgStroke(args.vg);
+		}
+	}
+
+	void draw(const DrawArgs& args) override {
+		// Background
+		nvgBeginPath(args.vg);
+		nvgRect(args.vg, 0.f, 0.f, box.size.x, box.size.y);
+		nvgFillColor(args.vg, nvgRGB(0, 0, 0));
+		nvgFill(args.vg);
+	}
+
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer != 1)
+			return;
+
+		drawModes(args);
+
+		Widget::drawLayer(args, layer);
+	}
 };
 
 
@@ -394,6 +474,7 @@ struct ModalModuleWidget : ModuleWidget
 		addChild(createWidget<ThemedScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
 		addChild(createWidget<ThemedScrew>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		addChild(createWidget<ThemedScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
+
 		// Parameters
 		addParam(createParamCentered<VCVButton>(mm2px(Vec(10.0f, 20.0f)), module, Modal::TRIG_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 80.0f)), module, Modal::EXCITER_TEXTURE_PARAM));
@@ -403,8 +484,8 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 20.0f)), module, Modal::PITCH_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 60.0f)), module, Modal::POSITION_PARAM));
 		////addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(80.0f, 80.0f)), module, Modal::ATTACK_PARAM)); // Not used
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 100.0f)), module, Modal::DECAY_PARAM))
-			;
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 100.0f)), module, Modal::DECAY_PARAM));
+
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::MODEL_SPREAD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_SELECT_PARAM));
 	
@@ -431,6 +512,9 @@ struct ModalModuleWidget : ModuleWidget
 		// Ouputs
 		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(140.f, 110.f)), module, Modal::AUDIO_OUTPUT));
 		addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(160.f, 110.f)), module, Modal::DEBUG_OUTPUT));
+
+		ModalDisplay* display = new ModalDisplay(module, mm2px(Vec(70.f, 15.f)), mm2px(Vec(15.f, 90.f)));
+		addChild(display);
 	}
 	
 	void appendContextMenu(Menu* menu) override

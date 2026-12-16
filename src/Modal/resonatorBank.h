@@ -122,6 +122,17 @@ public:
 		dirty = true;
 	}
 
+	void getResonatorValues(
+		std::array<float, MAX_MODES>& f,
+		std::array<float, MAX_MODES>& w,
+		std::array<float, MAX_MODES>& q) {
+
+		for (int i = 0; i < MAX_MODES; i++) {
+			f[i] = resonators[i].freq;
+			w[i] = resonators[i].weight;
+			q[i] = resonators[i].q;
+		}
+	}
 
 private:
 	struct Resonator {

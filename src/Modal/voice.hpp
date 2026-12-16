@@ -44,6 +44,11 @@ public:
 
 	DecayEngine::Type getType() const;
 
+	void getResonatorValues(
+		std::array<float, MAX_MODES>& f,
+		std::array<float, MAX_MODES>& w, 
+		std::array<float, MAX_MODES>& q);
+
 protected:
 	void deactivate();
 
