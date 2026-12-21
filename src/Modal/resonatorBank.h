@@ -35,6 +35,7 @@ public:
 	}
 
 	// Idempotent, cheap to call whenever the dial moves
+	/*
 	void setModel(int m, BaseModel* modelA, BaseModel* modelB, float blend) {
 		Resonator& r = resonators[m];
 		blend = mClamp(blend, 0.f, 1.f);
@@ -44,6 +45,38 @@ public:
 
 		r.modelA = modelA;
 		r.modelB = modelB;
+		r.blend = blend;
+		dirty = true;
+	}
+	*/
+
+	// Set modes with new banks of models
+	void setModel2(int m, 
+		BaseModel* modelA1, BaseModel* modelA2, 
+		BaseModel* modelB1, BaseModel* modelB2,
+		float mixA, float mixB, float blend) {
+
+		Resonator& r = resonators[m];
+
+		mixA = mClamp(mixA, 0.f, 1.f);
+		mixB = mClamp(mixB, 0.f, 1.f);
+		blend = mClamp(blend, 0.f, 1.f);
+
+		if (r.modelA1 == modelA1 &&
+			r.modelA2 == modelA2 &&
+			r.modelB1 == modelB1 && 
+			r.modelB2 == modelB2 &&
+			r.mixA == mixA &&
+			r.mixB == mixB &&
+			r.blend == blend)
+			return;
+
+		r.modelA1 = modelA1;
+		r.modelA2 = modelA2;
+		r.modelB1 = modelB1;
+		r.modelB2 = modelB2;
+		r.mixA = mixA;
+		r.mixB = mixB;
 		r.blend = blend;
 		dirty = true;
 	}
@@ -137,18 +170,23 @@ public:
 private:
 	struct Resonator {
 		stmlib::Svf svf;
-		BaseModel* modelA = nullptr;
-		BaseModel* modelB = nullptr;
+
+		BaseModel* modelA1 = nullptr;
+		BaseModel* modelA2 = nullptr;
+		BaseModel* modelB1 = nullptr;
+		BaseModel* modelB2 = nullptr;
+		float mixA = 0.f;
+		float mixB = 0.f;
 		float blend = 0.f;
 
 		float freq = 0.f;           
 		float targetFreq = 0.f;     
 
-		float q = 0.f;
-		bool coefDirty = false;   
-
 		float weight = 0.f;         
 		float targetWeight = 0.f;   
+
+		float q = 0.f;
+		bool coefDirty = false;
 	};
 
 
@@ -157,45 +195,60 @@ private:
 		std::array<float, MAX_MODES> freqs = {};
 		std::array<float, MAX_MODES> rawWeights = {};
 
-
 		for (int i = 0; i < MAX_MODES; i++) {
+
 			const Resonator& r = resonators[i];
+			float freqA1 = 0.f;
+			float freqA2 = 0.f;
+			float freqB1 = 0.f;
+			float freqB2 = 0.f;
 
-			float freqA = 0.f;
-			float freqB = 0.f;
-			float weightA = 0.f;
-			float weightB = 0.f;
+			float weightA1 = 0.f;
+			float weightA2 = 0.f;
+			float weightB1 = 0.f;
+			float weightB2 = 0.f;
+			
+			// Lambda
+			auto blendFrequency = [](float a, float b, float mix) {
+				if (a > 0.f && b > 0.f)
+					return mInterp(mix, a, b);
+				return (a > 0.f) ? a : b;
+			};
 
-			if (r.modelA && r.blend < 1.f) {
-				freqA = r.modelA->frequency(i, pitch);
-
-				if (freqA > 0.f)
-					weightA = r.modelA->weight(i, freqA, position);
+			if (r.modelA1 && r.mixA < 1.f) {
+				freqA1 = r.modelA1->frequency(i, pitch);
+				if (freqA1 > 0.f)
+					weightA1 = r.modelA1->weight(i, freqA1, position);
 			}
 
-			if (r.modelB && r.blend > 0.f) {
-				freqB = r.modelB->frequency(i, pitch);
-
-				if (freqB > 0.f)
-					weightB = r.modelB->weight(i, freqB, position);
+			if (r.modelA2 && r.mixA > 0.f) {
+				freqA2 = r.modelA2->frequency(i, pitch);
+				if (freqA2 > 0.f)
+					weightA2 = r.modelA2->weight(i, freqA2, position);
 			}
 
-			// A model with no mode here (returns 0) must not drag the frequency
-			// towards 0. Its weight of 0 fades the mode in or out instead.
-			// What
-			float f = 0.f;
-
-			if (freqA > 0.f && freqB > 0.f) {
-				f = mInterp(r.blend, freqA, freqB);
-			}
-			else {
-				f = (freqA > 0.f) ? freqA : freqB;
+			if (r.modelB1 && r.mixB < 1.f) {
+				freqB1 = r.modelB1->frequency(i, pitch);
+				if (freqB1 > 0.f)
+					weightB1 = r.modelB1->weight(i, freqB1, position);
 			}
 
-			f = (f > 0.f) ? mClamp(f, 20.f, maxFreq) : 0.f;
-			freqs[i] = f;
+			if (r.modelB2 && r.mixB > 0.f) {
+				freqB2 = r.modelB2->frequency(i, pitch);
+				if (freqB2 > 0.f)
+					weightB2 = r.modelB2->weight(i, freqB2, position);
+			}
+
+			// Blend within each bank, then between banks.
+			const float freqA = blendFrequency(freqA1, freqA2, r.mixA);
+			const float freqB = blendFrequency(freqB1, freqB2, r.mixB);
+			const float weightA = mInterp(r.mixA, weightA1, weightA2);
+			const float weightB = mInterp(r.mixB, weightB1, weightB2);
+
+			const float f = blendFrequency(freqA, freqB, r.blend);
+			freqs[i] = (f > 0.f) ? mClamp(f, 20.f, maxFreq) : 0.f;
 			rawWeights[i] = (f > 0.f) ? mInterp(r.blend, weightA, weightB) : 0.f;
-		
+			
 		}
 
 		// Decay response (recomputes only if its inputs changed)
@@ -250,6 +303,7 @@ private:
 		counter = 0;
 		dirty = false;
 	}
+
 
 	std::array<Resonator, MAX_MODES> resonators;
 

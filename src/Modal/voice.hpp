@@ -23,6 +23,9 @@ public:
 	void setParams(
 		float modelSelect_,
 		float modelSpread_,
+		float modelMixA_,
+		float modelMixB_,
+		float modelMixC_,
 		float pitch_,
 		float timbre_,
 		float timbreMod_,
@@ -78,14 +81,17 @@ protected:
 	Exciter exciter;
 	float velocity = 0.f;
 
-	// Model //
-	DrumModel drumModel;
-	//RectModel rectModel;
-	//WaveformModel waveformModel;
-	StringModel stringModel;
+	// Models //
 	FreeBeamModel freeBeamModel;
 	CantileverBeamModel cantileverBeamModel;
+	WaveformModel waveformModel;
+	StringModel stringModel;
+	DrumModel drumModel;
+	DrumModel drumModelTemp2;
+	//RectModel rectModel;
 
+
+	/*
 	std::array<BaseModel*, NUM_MODELS> models = {
 		&drumModel,
 		//&rectModel,
@@ -94,8 +100,32 @@ protected:
 		&freeBeamModel,
 		&cantileverBeamModel
 	};
+	*/
 
-	float modelSelect = -1.f;
+	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
+		&drumModel,
+		&drumModelTemp2
+	};
+
+	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankB = {
+		&stringModel,
+		&waveformModel
+	};
+
+	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
+		&freeBeamModel,
+		&cantileverBeamModel
+	};
+
+	static constexpr int NUM_MODEL_BANKS = 3;
+
+	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
+		modelBankA, modelBankB, modelBankC
+	} };
+
+	std::array<float, 3> modelMixes = { {0.f, 0.f, 0.f} };
+
+	float modelBankSelect = -1.f;
 	float modelSpread = 0.f;
 
 	// Params // 

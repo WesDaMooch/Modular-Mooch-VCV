@@ -13,15 +13,23 @@ void Voice::setSampleRate(int sampleRate) {
 
 	exciter.setSampleRate(this->sampleRate);
 
-	for (auto* models : models) 
-		models->setSamplerate(this->sampleRate);
+	//for (auto* models : models) 
+	//	models->setSamplerate(this->sampleRate);
+
+	for (auto& modelBank : modelBanks) {
+		for (auto* model : modelBank)
+			model->setSamplerate(this->sampleRate);
+	}
 
 	bank.setSampleRate(this->sampleRate);
 }
 
 void Voice::setParams(
-	float modelSelect_,
+	float modelBankSelect_,
 	float modelSpread_,
+	float modelMixA_,
+	float modelMixB_,
+	float modelMixC_,
 	float pitch_,
 	float timbre_,
 	float timbreMod_,
@@ -33,39 +41,49 @@ void Voice::setParams(
 	float exciterDensity_
 ) {
 	// Model //
-	modelSelect_ = mClamp(modelSelect_, 0.f, 1.f);
+	modelBankSelect_ = mClamp(modelBankSelect_, 0.f, 1.f);
 	modelSpread_ = mClamp(modelSpread_, 0.f, 1.f);
+	modelMixA_ = mClamp(modelMixA_, 0.f, 1.f);
+	modelMixB_ = mClamp(modelMixB_, 0.f, 1.f);
+	modelMixC_ = mClamp(modelMixC_, 0.f, 1.f);
 
-	if (modelSelect_ != modelSelect || modelSpread_ != modelSpread) {
-		modelSelect = modelSelect_;
+	if (modelBankSelect_ != modelBankSelect || 
+		modelSpread_ != modelSpread ||
+		modelMixA_ != modelMixes[0] ||
+		modelMixB_ != modelMixes[1] ||
+		modelMixC_ != modelMixes[2]) {
+
+		modelBankSelect = modelBankSelect_;
 		modelSpread = modelSpread_;
+		modelMixes[0] = modelMixA_;
+		modelMixes[1] = modelMixB_;
+		modelMixes[2] = modelMixC_;
 
-		for (int i = 0; i < MAX_MODES; i++) {
+		for (int i = 0; i < MAX_MODES; ++i) {
 
-			// Alternating linear model spread
-			float modePosition = 0.f;
+			float modeOffset = 0.f;
 
 			if (i > 0) {
+				// Alternating linear model spread
 				const int step = (i + 1) / 2;
 				const float direction = (i % 2) ? 1.f : -1.f;
-
-				modePosition = direction * float(step) / (MAX_MODES * 0.5f);
+				modeOffset = direction * float(step) / (MAX_MODES * 0.5f);
 			}
 
-			const float modeSelect = mClamp(modelSelect + modePosition * modelSpread, 0.f, 1.f);
-
+			const float select = mClamp(modelBankSelect + modeOffset * modelSpread, 0.f, 1.f);
+			const float bankPosition = select * (NUM_MODEL_BANKS - 1); 
+			const int baseBank = std::min(int(bankPosition), 1);
+			const float bankFraction = bankPosition - float(baseBank);
 
 			// Sine warp shaping - near single mode area is increased
 			// TODO: the 8.5 warp could be lowered when using fader ui element
-			// TODO: this is slow, use lut
-			const float x = modeSelect * float(NUM_MODELS - 1);
-			const int base = std::min(int(x), NUM_MODELS - 2);
-			const float frac = x - float(base);
+			// TODO: this is slow, use LUT
+			const float bankBlend = bankFraction - 0.85f * std::sin(2.f * float(M_PI) * bankFraction) / (2.f * float(M_PI));
 
-			// Sine warp shaping
-			const float blend = frac - 0.85f * std::sin(2.f * float(M_PI) * frac) / (2.f * float(M_PI));
-
-			bank.setModel(i, models[base], models[base + 1], blend);
+			bank.setModel2(i,
+				modelBanks[baseBank][0], modelBanks[baseBank][1],
+				modelBanks[baseBank + 1][0], modelBanks[baseBank + 1][1],
+				modelMixes[baseBank], modelMixes[baseBank + 1], bankBlend);
 		}
 	}
 

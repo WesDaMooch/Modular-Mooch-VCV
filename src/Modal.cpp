@@ -88,16 +88,19 @@ struct Modal : Module
 		VELOCITY_PARAM,
 		PITCH_PARAM,
 		POSITION_PARAM,
-		MODEL_SELECT_PARAM,
+		MODEL_BANK_SELECT_PARAM,
 		MODEL_SPREAD_PARAM,
-		ATTACK_PARAM,
+		MODEL_MIX_A_PARAM,
+		MODEL_MIX_B_PARAM,
+		MODEL_MIX_C_PARAM,
+		ATTACK_PARAM, //
 		DECAY_PARAM,
 		TIMBRE_SELECT_PARAM,
 		TIMBRE_A_PARAM,
 		TIMBRE_B_PARAM,
 		PUNCH_AMOUNT_PARAM,
 		PUNCH_DECAY_PARAM,
-		SOFT_ATTACK_PARAM,
+		SOFT_ATTACK_PARAM, //
 		PARAMS_LEN
 	};
 	enum InputId
@@ -200,8 +203,13 @@ struct Modal : Module
 
 		configParam(PITCH_PARAM, -54.f, 54.f, 0.f, "Pitch", " Hz", dsp::FREQ_SEMITONE, dsp::FREQ_C4);
 		configParam(POSITION_PARAM, 0.f, 1.f, 0.5f, "Position");
-		configParam(MODEL_SELECT_PARAM, 0.f, 1.f, 0.5f, "Model Select");
+
+		configParam(MODEL_BANK_SELECT_PARAM, 0.f, 1.f, 0.5f, "Model Select");
 		configParam(MODEL_SPREAD_PARAM, 0.f, 1.f, 0.f, "Model Spread");
+		configParam(MODEL_MIX_A_PARAM, 0.f, 1.f, 0.5f, "Model Mix A");
+		configParam(MODEL_MIX_B_PARAM, 0.f, 1.f, 0.5f, "Model Mix B");
+		configParam(MODEL_MIX_C_PARAM, 0.f, 1.f, 0.5f, "Model Mix C");
+
 		configParam(ATTACK_PARAM, 0.f, 1.f, 0.f, "Attack");	//
 		configParam(DECAY_PARAM, 0.f, 1.f, 0.5f, "Decay"); 
 
@@ -263,8 +271,11 @@ struct Modal : Module
 	void process(const ProcessArgs& args) override {
 
 
-		float modelSelect = params[MODEL_SELECT_PARAM].getValue();
+		float modelBankSelect = params[MODEL_BANK_SELECT_PARAM].getValue();
 		float modelSpread = params[MODEL_SPREAD_PARAM].getValue();
+		float modelMixA = params[MODEL_MIX_A_PARAM].getValue();
+		float modelMixB = params[MODEL_MIX_B_PARAM].getValue();
+		float modelMixC = params[MODEL_MIX_C_PARAM].getValue();
 
 		// Exciter params
 		bool velocityCvConnected = inputs[VELOCITY_INPUT].isConnected();
@@ -275,8 +286,8 @@ struct Modal : Module
 		float exciterDensity = params[EXCITER_DENSITY_PARAM].getValue();
 
 		// Resonator
-		float pitch = (params[PITCH_PARAM].getValue() / 12.f) + inputs[PITCH_INPUT].getVoltage();
-		float freq = dsp::FREQ_C4 * dsp::exp2_taylor5(pitch);
+		float freq = (params[PITCH_PARAM].getValue() / 12.f) + inputs[PITCH_INPUT].getVoltage();
+		float pitch = dsp::FREQ_C4 * dsp::exp2_taylor5(freq);
 
 
 		float positionCv = inputs[POSITION_INPUT].getVoltage() * 0.1f;
@@ -309,9 +320,12 @@ struct Modal : Module
 
 		// Set params
 		voices[latestVoiceIdx].setParams(
-			modelSelect,
+			modelBankSelect,
 			modelSpread,
-			freq,
+			modelMixA,
+			modelMixB,
+			modelMixC,
+			pitch,
 			timbreA,
 			timbreB,
 			timbreSelect,
@@ -420,19 +434,38 @@ struct ModalDisplay : TransparentWidget {
 		std::array<float, MAX_MODES>& w = module->uiWeights;
 		std::array<float, MAX_MODES>& q = module->uiQs;
 
+		// TODO: use freq ratios
+		float minFreq = f[0];
+		float maxFreq = f[MAX_MODES - 1]; //20000.f; // f[MAX_MODES - 1]; //minFreq + 20000;
+
 		// Draw a line per mode
 		for (int i = 0; i < MAX_MODES; i++) {
 
+			float freq = f[i];
+
+			if (freq < minFreq)
+				continue;
+
 			// Convert freq to vertical px
-			float freq = mClamp(f[i], 20.f, 20000.f);
-			float normalized = std::log(freq / 20.f) / std::log(20000.f / 20.f);
+			
+			//freq = mClamp(f[i], minFreq, maxFreq);
+			//float normalized = std::log(freq / minFreq) / std::log(maxFreq / minFreq);
+			//float y = box.size.y * (1.f - normalized);
+
+			//freq = mClamp(f[i], minFreq, maxFreq);
+			float normalized = mRemap(freq, minFreq, maxFreq);	// Linear
 			float y = box.size.y * (1.f - normalized);
 
 			// Convert weight to horizontal px
-			float length = box.size.x * std::abs(w[i]);
+			//float length = box.size.x * std::abs(w[i]);
 
 			// Convert q to alpha
-			float alpha = mClamp(q[i], 0.f, 1000.f) * 0.001f;
+			//float alpha = mClamp(q[i], 0.f, 1000.f) * 0.001f;
+
+			float length = box.size.x;
+			float weight = std::pow(std::abs(w[i]), 0.5f);
+			float decay = std::pow(mRemap(q[i], 0.f, 1000.f), 0.25f);
+			float alpha = weight * decay;
 
 			nvgBeginPath(args.vg);
 			nvgMoveTo(args.vg, 0.f, y);
@@ -487,7 +520,11 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 100.0f)), module, Modal::DECAY_PARAM));
 
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::MODEL_SPREAD_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_SELECT_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_BANK_SELECT_PARAM));
+
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 20.f)), module, Modal::MODEL_MIX_A_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 60.f)), module, Modal::MODEL_MIX_B_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 100.f)), module, Modal::MODEL_MIX_C_PARAM));
 	
 		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(140.f, 60.f)), module, Modal::TIMBRE_SELECT_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 40.f)), module, Modal::TIMBRE_A_PARAM));

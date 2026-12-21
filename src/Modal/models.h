@@ -9,6 +9,7 @@
 
 
 static constexpr int NUM_MODELS = 4;
+static constexpr int MODEL_BANK_SIZE = 2;
 
 // TODO: Could add this sort of thing for the models?
 /*
