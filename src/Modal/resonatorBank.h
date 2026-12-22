@@ -179,8 +179,6 @@ private:
 		std::array<float, MAX_MODES> freqs = {};
 		std::array<float, MAX_MODES> rawWeights = {};
 
-		//bool quant = true;
-
 		for (int i = 0; i < MAX_MODES; i++) {
 
 			const Resonator& r = resonators[i];
@@ -230,9 +228,6 @@ private:
 			const float freqB = blendFrequency(freqB1, freqB2, r.mixB);
 			const float weightA = mInterp(r.mixA, weightA1, weightA2);
 			const float weightB = mInterp(r.mixB, weightB1, weightB2);
-
-			//if(quant)
-			//	r.blend = std::round(r.blend) //quantise bank selection
 
 			const float f = blendFrequency(freqA, freqB, r.blend);
 			freqs[i] = (f > 0.f) ? mClamp(f, 20.f, maxFreq) : 0.f;

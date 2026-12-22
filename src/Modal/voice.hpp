@@ -55,6 +55,11 @@ public:
 protected:
 	void deactivate();
 
+	static constexpr int NUM_MODEL_BANKS = 3;
+	static constexpr int LUT_SIZE = 255;
+
+	static constexpr float BANK_SINE_WARP_AMOUNT = 1.f / (2.f * float(M_PI)); 
+
 	// Voice //
 	bool active = false;
 	int voiceOrder = -1;
@@ -90,18 +95,6 @@ protected:
 	DrumModel drumModelTemp2;
 	//RectModel rectModel;
 
-
-	/*
-	std::array<BaseModel*, NUM_MODELS> models = {
-		&drumModel,
-		//&rectModel,
-		//&waveformModel,
-		&stringModel,
-		&freeBeamModel,
-		&cantileverBeamModel
-	};
-	*/
-
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
 		&drumModel,
 		&drumModelTemp2
@@ -117,7 +110,6 @@ protected:
 		&cantileverBeamModel
 	};
 
-	static constexpr int NUM_MODEL_BANKS = 3;
 
 	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
 		modelBankA, modelBankB, modelBankC
@@ -127,6 +119,8 @@ protected:
 
 	float modelBankSelect = -1.f;
 	float modelSpread = 0.f;
+
+	std::array<float, LUT_SIZE + 1> sineLUT = {};
 
 	// Params // 
 	float pitch = -1.f;

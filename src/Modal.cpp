@@ -25,6 +25,8 @@
 // 
 // Plate
 // https://www.acs.psu.edu/drussell/Demos/rect-membrane/rect-mem.html
+// Those vibational patters
+// Noise?
 
 
 // Model banks idea

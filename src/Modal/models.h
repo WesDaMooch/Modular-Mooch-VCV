@@ -8,7 +8,7 @@
 // TODO: add rect plate model
 
 
-static constexpr int NUM_MODELS = 4;
+static constexpr int NUM_MODELS = 4; // TODO: is this used?
 static constexpr int MODEL_BANK_SIZE = 2;
 
 // TODO: Could add this sort of thing for the models?
@@ -81,9 +81,7 @@ private:
 };
 
 
-
-// Get a UI going and see if the postion is working correctly
-
+// TODO: is this free beam model correct?
 class FreeBeamModel : public BaseModel {
 	// Unclamped 'free-free' Euler-Bernoulli beam.
 	// 
@@ -229,7 +227,6 @@ private:
 
 
 
-
 class DrumModel : public BaseModel {
 	// Circular membrane (drum)
 	//
@@ -307,7 +304,7 @@ private:
 		return sum / double(steps);
 	}
 
+	float maxFreq = 20000.f;
 	std::array<float, NUM_DRUM_ROOTS> ratio = {};
 	std::array<std::array<float, LUT_SIZE>, NUM_DRUM_ROOTS> rootsLut = {};
-	float maxFreq = 20000.f;
 };

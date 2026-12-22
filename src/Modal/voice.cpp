@@ -5,6 +5,12 @@
 
 Voice::Voice() {
 	setSampleRate(sampleRate);
+
+	// Init model bank select shaping
+	for (int i = 0; i <= LUT_SIZE; i++) {
+		const float phase = float(i) / float(LUT_SIZE);
+		sineLUT[i] = std::sin(2.f * float(M_PI) * phase);
+	}
 }
 
 
@@ -13,12 +19,9 @@ void Voice::setSampleRate(int sampleRate) {
 
 	exciter.setSampleRate(this->sampleRate);
 
-	//for (auto* models : models) 
-	//	models->setSamplerate(this->sampleRate);
-
-	for (auto& modelBank : modelBanks) {
-		for (auto* model : modelBank)
-			model->setSamplerate(this->sampleRate);
+	for (auto& mb : modelBanks) {
+		for (auto* m : mb)
+			m->setSamplerate(this->sampleRate);
 	}
 
 	bank.setSampleRate(this->sampleRate);
@@ -72,13 +75,16 @@ void Voice::setParams(
 
 			const float select = mClamp(modelBankSelect + modeOffset * modelSpread, 0.f, 1.f);
 			const float bankPosition = select * (NUM_MODEL_BANKS - 1); 
-			const int baseBank = std::min(int(bankPosition), 1);
+			const int baseBank = std::min(int(bankPosition), NUM_MODEL_BANKS - 2); // TODO: NUM_MODEL_BANKS - 1?
 			const float bankFraction = bankPosition - float(baseBank);
 
 			// Sine warp shaping - near single mode area is increased
-			// TODO: the 8.5 warp could be lowered when using fader ui element
-			// TODO: this is slow, use LUT
-			const float bankBlend = bankFraction - 0.85f * std::sin(2.f * float(M_PI) * bankFraction) / (2.f * float(M_PI));
+			const float lutIndex = bankFraction * LUT_SIZE;
+			const int lutIndexTrunc = int(lutIndex);
+			const float lutInterpMix = lutIndex - float(lutIndexTrunc);
+
+			const float sineValue = mInterp(lutInterpMix, sineLUT[lutIndexTrunc], sineLUT[lutIndexTrunc + 1]);
+			const float bankBlend = bankFraction - BANK_SINE_WARP_AMOUNT * sineValue;
 
 			bank.setModel(i,
 				modelBanks[baseBank][0], modelBanks[baseBank][1],
