@@ -80,7 +80,7 @@ void Voice::setParams(
 			// TODO: this is slow, use LUT
 			const float bankBlend = bankFraction - 0.85f * std::sin(2.f * float(M_PI) * bankFraction) / (2.f * float(M_PI));
 
-			bank.setModel2(i,
+			bank.setModel(i,
 				modelBanks[baseBank][0], modelBanks[baseBank][1],
 				modelBanks[baseBank + 1][0], modelBanks[baseBank + 1][1],
 				modelMixes[baseBank], modelMixes[baseBank + 1], bankBlend);

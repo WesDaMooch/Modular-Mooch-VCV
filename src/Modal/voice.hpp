@@ -21,7 +21,7 @@ public:
 	void setSampleRate(int sampleRate);
 
 	void setParams(
-		float modelSelect_,
+		float modelBankSelect_,
 		float modelSpread_,
 		float modelMixA_,
 		float modelMixB_,

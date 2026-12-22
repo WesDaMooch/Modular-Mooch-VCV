@@ -34,24 +34,8 @@ public:
 		decayEngine.setSampleRate(sampleRate);
 	}
 
-	// Idempotent, cheap to call whenever the dial moves
-	/*
-	void setModel(int m, BaseModel* modelA, BaseModel* modelB, float blend) {
-		Resonator& r = resonators[m];
-		blend = mClamp(blend, 0.f, 1.f);
-
-		if (r.modelA == modelA && r.modelB == modelB && r.blend == blend)
-			return;
-
-		r.modelA = modelA;
-		r.modelB = modelB;
-		r.blend = blend;
-		dirty = true;
-	}
-	*/
-
 	// Set modes with new banks of models
-	void setModel2(int m, 
+	void setModel(int m, 
 		BaseModel* modelA1, BaseModel* modelA2, 
 		BaseModel* modelB1, BaseModel* modelB2,
 		float mixA, float mixB, float blend) {
@@ -195,6 +179,8 @@ private:
 		std::array<float, MAX_MODES> freqs = {};
 		std::array<float, MAX_MODES> rawWeights = {};
 
+		//bool quant = true;
+
 		for (int i = 0; i < MAX_MODES; i++) {
 
 			const Resonator& r = resonators[i];
@@ -244,6 +230,9 @@ private:
 			const float freqB = blendFrequency(freqB1, freqB2, r.mixB);
 			const float weightA = mInterp(r.mixA, weightA1, weightA2);
 			const float weightB = mInterp(r.mixB, weightB1, weightB2);
+
+			//if(quant)
+			//	r.blend = std::round(r.blend) //quantise bank selection
 
 			const float f = blendFrequency(freqA, freqB, r.blend);
 			freqs[i] = (f > 0.f) ? mClamp(f, 20.f, maxFreq) : 0.f;
