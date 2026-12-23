@@ -66,10 +66,12 @@ void Voice::setParams(
 
 			float modeOffset = 0.f;
 
+			// TODO: make diection a param
 			if (i > 0) {
-				// Alternating linear model spread
+				// Alternating up/down linear model spread
 				const int step = (i + 1) / 2;
 				const float direction = (i % 2) ? 1.f : -1.f;
+				//const float direction = -1.f; //down
 				modeOffset = direction * float(step) / (MAX_MODES * 0.5f);
 			}
 

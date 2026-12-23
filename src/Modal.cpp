@@ -347,7 +347,7 @@ struct Modal : Module
 		if (trigBoolean.process(gate)) {
 			// Round robin voice allocation
 			int voiceIdx = -1;
-			int activeVoiceCount = 0;
+			//int activeVoiceCount = 0; // TODO: what was this used for?
 
 			// Find inactive voice
 			for (int i = 0; i < NUM_VOICES; i++) {
@@ -355,7 +355,7 @@ struct Modal : Module
 				int candidate = (nextVoiceIdx + i) % NUM_VOICES;
 
 				if (voices[candidate].isActive()) {
-					activeVoiceCount++;
+					//activeVoiceCount++;
 				}
 				else if (voiceIdx == -1) {
 					voiceIdx = candidate;
@@ -436,45 +436,45 @@ struct ModalDisplay : TransparentWidget {
 		std::array<float, MAX_MODES>& w = module->uiWeights;
 		std::array<float, MAX_MODES>& q = module->uiQs;
 
-		// TODO: use freq ratios
 		float minFreq = f[0];
-		float maxFreq = f[MAX_MODES - 1]; //20000.f; // f[MAX_MODES - 1]; //minFreq + 20000;
+		float maxFreq = f[0];
+
+		float minQ = q[0];
+		float maxQ = q[0];
+
+		// Find min and max freqs
+		for (int i = 1; i < MAX_MODES; i++) {
+			minFreq = (f[i] < minFreq) ? f[i] : minFreq;
+			maxFreq = (f[i] > maxFreq) ? f[i] : maxFreq;
+
+			minQ = (q[i] < minQ) ? q[i] : minQ;
+			maxQ = (q[i] > maxQ) ? q[i] : maxQ;
+		}
 
 		// Draw a line per mode
 		for (int i = 0; i < MAX_MODES; i++) {
 
-			float freq = f[i];
-
-			if (freq < minFreq)
+			if (w[i] == 0.f)
 				continue;
 
-			// Convert freq to vertical px
-			
-			//freq = mClamp(f[i], minFreq, maxFreq);
-			//float normalized = std::log(freq / minFreq) / std::log(maxFreq / minFreq);
-			//float y = box.size.y * (1.f - normalized);
+			float freq = f[i];
 
-			//freq = mClamp(f[i], minFreq, maxFreq);
-			float normalized = mRemap(freq, minFreq, maxFreq);	// Linear
+			// Convert log freq to vertical px
+			float normalized = std::log(freq / minFreq) / std::log(maxFreq / minFreq);
 			float y = box.size.y * (1.f - normalized);
 
+			float weight = mClamp(std::abs(w[i] * 2.f), 0.f, 1.f);
+			float decay = mRemap(q[i], minQ, maxQ);
+
 			// Convert weight to horizontal px
-			//float length = box.size.x * std::abs(w[i]);
-
-			// Convert q to alpha
-			//float alpha = mClamp(q[i], 0.f, 1000.f) * 0.001f;
-
-			float length = box.size.x;
-			float weight = std::pow(std::abs(w[i]), 0.5f);
-			float decay = std::pow(mRemap(q[i], 0.f, 1000.f), 0.25f);
-			float alpha = weight * decay;
+			float length = box.size.x * weight * decay;
 
 			nvgBeginPath(args.vg);
 			nvgMoveTo(args.vg, 0.f, y);
 			nvgLineTo(args.vg, length, y);
 
 			nvgStrokeWidth(args.vg, 2.f);
-			nvgStrokeColor(args.vg, nvgRGBA(255, 255, 255, (int)(255.f * alpha)));
+			nvgStrokeColor(args.vg, nvgRGBA(255, 255, 255, 255));
 			nvgStroke(args.vg);
 		}
 	}

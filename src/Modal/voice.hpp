@@ -96,8 +96,8 @@ protected:
 	//RectModel rectModel;
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
-		&drumModel,
-		&drumModelTemp2
+		&freeBeamModel,
+		&cantileverBeamModel
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankB = {
@@ -106,16 +106,15 @@ protected:
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
-		&freeBeamModel,
-		&cantileverBeamModel
+		&drumModel,
+		&drumModelTemp2
 	};
-
 
 	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
 		modelBankA, modelBankB, modelBankC
 	} };
 
-	std::array<float, 3> modelMixes = { {0.f, 0.f, 0.f} };
+	std::array<float, 3> modelMixes = {};
 
 	float modelBankSelect = -1.f;
 	float modelSpread = 0.f;
