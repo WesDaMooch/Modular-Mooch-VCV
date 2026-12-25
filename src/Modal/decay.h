@@ -119,7 +119,7 @@ protected:
 
         // Filter shape responses //
         const float filterBaseDecay = baseQ;
-        const float maxCutoffFreq = 6000.f;
+        const float maxCutoffFreq = 8000.f;
         const float cutoff = 20.f * std::pow(maxCutoffFreq / 20.f, paramA);
         const float resonance = std::pow(paramB, 4.f);
 

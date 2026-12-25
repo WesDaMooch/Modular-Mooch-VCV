@@ -524,9 +524,9 @@ struct ModalModuleWidget : ModuleWidget
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::MODEL_SPREAD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_BANK_SELECT_PARAM));
 
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 20.f)), module, Modal::MODEL_MIX_A_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 20.f)), module, Modal::MODEL_MIX_C_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 60.f)), module, Modal::MODEL_MIX_B_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 100.f)), module, Modal::MODEL_MIX_C_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 100.f)), module, Modal::MODEL_MIX_A_PARAM));
 	
 		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(140.f, 60.f)), module, Modal::TIMBRE_SELECT_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 40.f)), module, Modal::TIMBRE_A_PARAM));

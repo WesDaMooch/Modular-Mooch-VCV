@@ -89,26 +89,28 @@ protected:
 	// Models //
 	FreeBeamModel freeBeamModel;
 	CantileverBeamModel cantileverBeamModel;
-	WaveformModel waveformModel;
+	ChordModel chordModel;
 	StringModel stringModel;
+	WaveformModel waveformModel;
 	DrumModel drumModel;
 	DrumModel drumModelTemp2;
 	//RectModel rectModel;
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
-		&freeBeamModel,
-		&cantileverBeamModel
+		&drumModel,
+		&drumModelTemp2
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankB = {
 		&stringModel,
-		&waveformModel
+		&chordModel
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
-		&drumModel,
-		&drumModelTemp2
+		&freeBeamModel,
+		&cantileverBeamModel
 	};
+
 
 	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
 		modelBankA, modelBankB, modelBankC

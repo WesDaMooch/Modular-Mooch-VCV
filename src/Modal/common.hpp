@@ -1,6 +1,7 @@
 // common.hpp
 
 #pragma once
+#include <cmath>
 #include <algorithm>
 
 static constexpr int MAX_MODES = 24; //16 //24 //48
@@ -39,10 +40,20 @@ T mRemapInv(T value, T inMin, T inMax) {
 	return T(1) - mRemap(value, inMin, inMax);
 }
 
-// Interpolate between two values
+// Linear interpolate between two values
 template <typename T>
 inline T mInterp(T mix, T value1, T value2) {
 	return (T(1) - mix) * value1 + mix * value2;
+}
+
+template <typename T>
+inline T mInterpPower(T mix, T value1, T value2) {
+	constexpr T HALF_PI = T(1.57079632679); // TODO: use M_PI_2?
+
+	T a = std::cos(mix * HALF_PI);
+	T b = std::sin(mix * HALF_PI);
+
+	return a * value1 + b * value2;
 }
 
 // TODO: is this used?
