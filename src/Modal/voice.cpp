@@ -62,8 +62,15 @@ void Voice::setParams(
 		modelMixes[1] = modelMixB_;
 		modelMixes[2] = modelMixC_;
 
-		for (int i = 0; i < MAX_MODES; ++i) {
+		float bankPos = modelBankSelect * (NUM_MODEL_BANKS - 1);
+		int bankIndex = std::round(bankPos);
 
+		for (int i = 0; i < NUM_MODES; ++i) {
+
+
+			bank.setMode(i, modelBanks[bankIndex][0]);
+
+			/*
 			float modeOffset = 0.f;
 
 			// TODO: make diection a param
@@ -72,7 +79,7 @@ void Voice::setParams(
 				const int step = (i + 1) / 2;
 				const float direction = (i % 2) ? 1.f : -1.f;
 				//const float direction = -1.f; //down
-				modeOffset = direction * float(step) / (MAX_MODES * 0.5f);
+				modeOffset = direction * float(step) / (NUM_MODES * 0.5f);
 			}
 
 			const float select = mClamp(modelBankSelect + modeOffset * modelSpread, 0.f, 1.f);
@@ -92,6 +99,7 @@ void Voice::setParams(
 				modelBanks[baseBank][0], modelBanks[baseBank][1],
 				modelBanks[baseBank + 1][0], modelBanks[baseBank + 1][1],
 				modelMixes[baseBank], modelMixes[baseBank + 1], bankBlend);
+			*/
 		}
 	}
 
@@ -176,7 +184,8 @@ bool Voice::isActive() const {
 float Voice::getDebugOutput() const {
 	//return envelopeFollower;
 	//return ampEnvelope.getValue();
-	return punchEnvelope * punchAmount;
+	//return punchEnvelope * punchAmount;
+	return bank.getNumRunning();
 }
 
 
@@ -282,9 +291,9 @@ DecayEngine::Type Voice::getType() const {
 }
 
 void Voice::getResonatorValues(
-	std::array<float, MAX_MODES>& f,
-	std::array<float, MAX_MODES>& w,
-	std::array<float, MAX_MODES>& q) {
+	std::array<float, NUM_MODES>& f,
+	std::array<float, NUM_MODES>& w,
+	std::array<float, NUM_MODES>& q) {
 
 	bank.getResonatorValues(f, w, q);
 }

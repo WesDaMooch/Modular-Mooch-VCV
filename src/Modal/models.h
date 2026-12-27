@@ -5,11 +5,11 @@
 #include <cmath>
 #include "common.hpp"
 
+
+
+
 // TODO: add rect plate model
 
-
-static constexpr int NUM_MODELS = 4; // TODO: is this used?
-static constexpr int MODEL_BANK_SIZE = 2;
 
 // TODO: Could add this sort of thing for the models?
 /*
@@ -92,7 +92,7 @@ private:
 class ChordModel : public BaseModel {
 public:
 	ChordModel() {
-		for (int i = 0; i < MAX_MODES; i++) {
+		for (int i = 0; i < NUM_MODES; i++) {
 			int n = i + 1;
 			//chordBanks[0][i] = isPrime(n);				// Primes
 			chordBanks[0][i] = (n % 5 == 1);			// Fifth harmonic
@@ -157,7 +157,7 @@ private:
 	}
 
 	static constexpr int NUM_CHORD_BANKS = 3;
-	std::array<std::array<bool, MAX_MODES>, NUM_CHORD_BANKS> chordBanks = {};
+	std::array<std::array<bool, NUM_MODES>, NUM_CHORD_BANKS> chordBanks = {};
 	float maxFreq = 20000.f;
 };
 
@@ -172,7 +172,7 @@ public:
 	FreeBeamModel() {
 		constexpr double fundamentalRoot = 1.50561873;
 
-		for (int i = 0; i < MAX_MODES; i++) {
+		for (int i = 0; i < NUM_MODES; i++) {
 
 			double root = double(i) + 1.5;
 
@@ -224,12 +224,12 @@ public:
 private:
 	float maxFreq = 20000.f;
 
-	std::array<float, MAX_MODES> freeBeamRoot = {};
+	std::array<float, NUM_MODES> freeBeamRoot = {};
 
-	std::array<double, MAX_MODES> lambda = {};
-	std::array<double, MAX_MODES> sigma = {};
-	std::array<double, MAX_MODES> shapeA = {};
-	std::array<double, MAX_MODES> shapeB = {};
+	std::array<double, NUM_MODES> lambda = {};
+	std::array<double, NUM_MODES> sigma = {};
+	std::array<double, NUM_MODES> shapeA = {};
+	std::array<double, NUM_MODES> shapeB = {};
 };
 
 
@@ -244,7 +244,7 @@ public:
 	CantileverBeamModel() {
 		constexpr double fundamentalRoot = 0.59686416;
 
-		for (int i = 0; i < MAX_MODES; i++) {
+		for (int i = 0; i < NUM_MODES; i++) {
 
 			double root = double(i) + 0.5;
 
@@ -296,12 +296,12 @@ public:
 private:
 	float maxFreq = 20000.f;
 
-	std::array<float, MAX_MODES> cantBeamRoot = {};
+	std::array<float, NUM_MODES> cantBeamRoot = {};
 
-	std::array<double, MAX_MODES> lambda = {};
-	std::array<double, MAX_MODES> sigma = {};
-	std::array<double, MAX_MODES> shapeA = {};
-	std::array<double, MAX_MODES> shapeB = {};
+	std::array<double, NUM_MODES> lambda = {};
+	std::array<double, NUM_MODES> sigma = {};
+	std::array<double, NUM_MODES> shapeA = {};
+	std::array<double, NUM_MODES> shapeB = {};
 };
 
 

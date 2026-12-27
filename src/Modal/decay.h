@@ -40,7 +40,7 @@ public:
 
     DecayEngine() {
         const float f = 220.f;
-        for (int i = 0; i < MAX_MODES; i++)
+        for (int i = 0; i < NUM_MODES; i++)
             latestFrequenies[i] = f * (i + 1);
 
         compute(latestFrequenies);
@@ -48,7 +48,7 @@ public:
 
 
     void set(float baseDecay_, float paramA_, float paramB_, Type type_,
-        std::array<float, MAX_MODES>& frequencies) {
+        std::array<float, NUM_MODES>& frequencies) {
 
         bool update = false;
 
@@ -79,7 +79,7 @@ public:
 
 
     float get(int modeIdx) const {
-        modeIdx = mClamp(modeIdx, 0, MAX_MODES - 1);
+        modeIdx = mClamp(modeIdx, 0, NUM_MODES - 1);
         return mClamp(q[modeIdx], minQ, maxQ);
     }
 
@@ -90,7 +90,7 @@ public:
 
 protected:
 
-    void compute(std::array<float, MAX_MODES>& frequencies) {
+    void compute(std::array<float, NUM_MODES>& frequencies) {
 
         // TODO: Could just now make in const
         const float baseQ = mMap(std::pow(baseDecay, 3.f), 1e-4f, 1000.f);
@@ -107,7 +107,7 @@ protected:
 
             float highest = minQ;
 
-            for (int i = 0; i < MAX_MODES; i++) {
+            for (int i = 0; i < NUM_MODES; i++) {
                 q[i] = std::max((frequencies[i] / f0) * qBase, minQ);
                 highest = std::max(highest, q[i]);
                 qBase *= qLoss;
@@ -140,7 +140,7 @@ protected:
 
         maxQ = std::max(maxQ, minQ);    // min <= max
 
-        for (int i = 0; i < MAX_MODES; i++) {
+        for (int i = 0; i < NUM_MODES; i++) {
             const float ratio = frequencies[i] / cutoff;
             const float a = 1.f - ratio * ratio;
             const float b = ratio / filterQ;
@@ -173,6 +173,6 @@ protected:
     float paramB = 0.f;
     Type type = Type::RINGS;
 
-    std::array<float, MAX_MODES> q{};
-    std::array<float, MAX_MODES> latestFrequenies{};
+    std::array<float, NUM_MODES> q{};
+    std::array<float, NUM_MODES> latestFrequenies{};
 };

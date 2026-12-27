@@ -48,9 +48,9 @@ public:
 	DecayEngine::Type getType() const;
 
 	void getResonatorValues(
-		std::array<float, MAX_MODES>& f,
-		std::array<float, MAX_MODES>& w, 
-		std::array<float, MAX_MODES>& q);
+		std::array<float, NUM_MODES>& f,
+		std::array<float, NUM_MODES>& w,
+		std::array<float, NUM_MODES>& q);
 
 protected:
 	void deactivate();
@@ -70,7 +70,7 @@ protected:
 
 	// Envelope follower
 	constexpr static float envelopeAttack = 0.005f;	// 5ms
-	constexpr static float envelopeRelease = 0.03f;	// 50ms
+	constexpr static float envelopeRelease = 0.03f;	// 30ms
 
 	constexpr static float sleepThreshold = 0.0001f;
 	constexpr static float sleepTime = 0.01f;	// 10ms
@@ -97,17 +97,17 @@ protected:
 	//RectModel rectModel;
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
-		&drumModel,
-		&drumModelTemp2
+		&drumModel
+		//&drumModelTemp2
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankB = {
-		&stringModel,
-		&chordModel
+		&stringModel
+		//&chordModel
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
-		&freeBeamModel,
+		//&freeBeamModel,
 		&cantileverBeamModel
 	};
 
@@ -146,7 +146,7 @@ protected:
 
 
 	// Output //
-	//float outputScaler = 1.f / (MAX_MODES * 0.5f);
+	//float outputScaler = 1.f / (NUM_MODES * 0.5f);
 };
 
 

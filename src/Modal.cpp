@@ -191,9 +191,9 @@ struct Modal : Module
 	int uiUpdateCounter = 0;
 	int uiUpdateInterval = 1600;	
 
-	std::array<float, MAX_MODES> uiFreqs = {};
-	std::array<float, MAX_MODES> uiWeights = {};
-	std::array<float, MAX_MODES> uiQs = {};
+	std::array<float, NUM_MODES> uiFreqs = {};
+	std::array<float, NUM_MODES> uiWeights = {};
+	std::array<float, NUM_MODES> uiQs = {};
 
 	Modal() {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -432,9 +432,9 @@ struct ModalDisplay : TransparentWidget {
 		if (!module)
 			return;
 
-		std::array<float, MAX_MODES>& f = module->uiFreqs;
-		std::array<float, MAX_MODES>& w = module->uiWeights;
-		std::array<float, MAX_MODES>& q = module->uiQs;
+		std::array<float, NUM_MODES>& f = module->uiFreqs;
+		std::array<float, NUM_MODES>& w = module->uiWeights;
+		std::array<float, NUM_MODES>& q = module->uiQs;
 
 		float minFreq = f[0];
 		float maxFreq = f[0];
@@ -443,7 +443,7 @@ struct ModalDisplay : TransparentWidget {
 		float maxQ = q[0];
 
 		// Find min and max freqs
-		for (int i = 1; i < MAX_MODES; i++) {
+		for (int i = 1; i < NUM_MODES; i++) {
 			minFreq = (f[i] < minFreq) ? f[i] : minFreq;
 			maxFreq = (f[i] > maxFreq) ? f[i] : maxFreq;
 
@@ -452,7 +452,7 @@ struct ModalDisplay : TransparentWidget {
 		}
 
 		// Draw a line per mode
-		for (int i = 0; i < MAX_MODES; i++) {
+		for (int i = 0; i < NUM_MODES; i++) {
 
 			if (w[i] == 0.f)
 				continue;

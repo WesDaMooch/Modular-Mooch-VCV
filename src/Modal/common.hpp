@@ -4,8 +4,10 @@
 #include <cmath>
 #include <algorithm>
 
-static constexpr int MAX_MODES = 24; //16 //24 //48
-static constexpr int DIAL_RESOLUTION = 512;
+static constexpr int NUM_MODES = 24; //16 //24 //48
+static constexpr int NUM_RESONATORS = 60;
+
+static constexpr int DIAL_RESOLUTION = 512; // TODO: is this used?
 
 struct SvfCoefficients {
 	float freq = 220.f;
