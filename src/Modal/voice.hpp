@@ -107,14 +107,16 @@ protected:
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
-		//&freeBeamModel,
-		&cantileverBeamModel
+		&freeBeamModel
+		//&cantileverBeamModel
 	};
 
 
 	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
 		modelBankA, modelBankB, modelBankC
 	} };
+
+	std::array<float, NUM_MODES> bankSelectThresholds = {};
 
 	std::array<float, 3> modelMixes = {};
 

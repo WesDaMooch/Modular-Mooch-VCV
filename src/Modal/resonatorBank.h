@@ -173,13 +173,13 @@ public:
 		std::array<float, NUM_MODES>& q) {
 
 		// TODO: return mode values?
-		/*
+		
 		for (int i = 0; i < NUM_MODES; i++) {
 			f[i] = resonators[i].realFreq;
 			w[i] = resonators[i].weight;
 			q[i] = resonators[i].q;
 		}
-		*/
+		
 	}
 
 	int getNumRunning() const {

@@ -7,9 +7,33 @@ Voice::Voice() {
 	setSampleRate(sampleRate);
 
 	// Init model bank select shaping
+	// OLD
 	for (int i = 0; i <= LUT_SIZE; i++) {
 		const float phase = float(i) / float(LUT_SIZE);
 		sineLUT[i] = std::sin(2.f * float(M_PI) * phase);
+	}
+
+
+
+	// voice.hpp
+	const float bankSelectCurve = 2.f;
+
+	const int numEven = NUM_MODES / 2;			
+	const int numOdd = NUM_MODES - numEven;		
+
+	for (int i = 0; i < NUM_MODES; i++) {
+		if (i % 2 == 1) {
+			// Even modes, select 0 to 0.5, highest first
+			const int rank = (NUM_MODES - 1 - i) / 2;			
+			const float u = float(rank + 1) / float(numEven);	
+			bankSelectThresholds[i] = 0.5f * std::pow(u, bankSelectCurve);
+		}
+		else {
+			// Odd modes, select 0.5 to 1, lowest first
+			const int rank = i / 2;							
+			const float v = float(numOdd - rank) / float(numOdd + 1);
+			bankSelectThresholds[i] = 1.f - 0.5f * std::pow(v, bankSelectCurve);
+		}
 	}
 }
 
@@ -62,15 +86,23 @@ void Voice::setParams(
 		modelMixes[1] = modelMixB_;
 		modelMixes[2] = modelMixC_;
 
-		float bankPos = modelBankSelect * (NUM_MODEL_BANKS - 1);
-		int bankIndex = std::round(bankPos);
+		const float modeScaler = 1.f / float(NUM_MODES); 
+		const float maxBank = float(NUM_MODEL_BANKS - 1);
 
 		for (int i = 0; i < NUM_MODES; ++i) {
 
+			const float direction = (i % 2) ? 1.f : -1.f;
+			const float offset = modelSpread * direction * (float(i) * modeScaler);	
 
-			bank.setMode(i, modelBanks[bankIndex][0]);
+			const float bankPosition = mClamp((modelBankSelect + offset) * maxBank, 0.f, maxBank);
+			const int baseBank = std::min(int(bankPosition), NUM_MODEL_BANKS - 2);
+			const float bankFraction = bankPosition - float(baseBank);
 
-			/*
+			const int bankIdx = (bankFraction >= bankSelectThresholds[i]) ? baseBank + 1 : baseBank;
+			bank.setMode(i, modelBanks[bankIdx][0]);
+
+
+			/* Old code
 			float modeOffset = 0.f;
 
 			// TODO: make diection a param
