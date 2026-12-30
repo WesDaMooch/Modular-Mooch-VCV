@@ -9,26 +9,14 @@
 #include "decay.h"
 #include "stmlib/dsp/filter.h"
 
-// New structure:
-// NUM_MODES = 24 - rename NUM_MODES
-// NUM_RESONATORS = 60
-// 60 resonators
-// each has one model
-// uses free resonators when changing model (or when turning Quantize on, this feature has not been added)
-// Mutable Rings uses this structure
-// When a resonators uses a new model it lets the old one die out and starts up a new one
-// If all 60 are used thats it
-// Params controlling which resonators (modes) use which models
 
 static constexpr int NUM_MODELS = 4; // TODO: is this used?
-static constexpr int MODEL_BANK_SIZE = 1;
+static constexpr int MODEL_BANK_SIZE = 2;
 
 
 class ResonatorBank {
 public:
-	// Expensive recompute (virtual calls, sinf, decayResponse) runs at most once
-	// per this many samples, and only when something changed.
-	static constexpr int CONTROL_INTERVAL = 16; // TODO: rename UPDATE_INTERVAL
+	static constexpr int UPDATE_INTERVAL = 16;
 
 	DecayEngine decayEngine;
 
@@ -47,15 +35,19 @@ public:
 		decayEngine.setSampleRate(sampleRate);
 	}
 
-	// Which model a mode should use. The resonator swap happens in update().
-	void setMode(int mode, BaseModel* model) {
+	void setMode(int mode, BaseModel* modelA, BaseModel* modelB, float mix) {
 		if (mode < 0 || mode >= NUM_MODES)
 			return;
 
-		if (modes[mode].model == model)
+		mix = mClamp(mix, 0.f, 1.f);
+		Mode& m = modes[mode];
+
+		if (m.modelA == modelA && m.modelB == modelB && m.mix == mix)
 			return;
 
-		modes[mode].model = model;
+		m.modelA = modelA;
+		m.modelB = modelB;
+		m.mix = mix;
 		dirty = true;
 	}
 
@@ -76,10 +68,10 @@ public:
 	}
 
 	float process(float in) {
-		if (dirty && counter >= CONTROL_INTERVAL)
+		if (dirty && counter >= UPDATE_INTERVAL)
 			update();
 
-		if (counter < CONTROL_INTERVAL)
+		if (counter < UPDATE_INTERVAL)
 			counter++;
 
 		float out = 0.f;
@@ -163,7 +155,7 @@ public:
 
 		snap = true;
 
-		counter = CONTROL_INTERVAL;
+		counter = UPDATE_INTERVAL;
 		dirty = true;
 	}
 
@@ -172,14 +164,20 @@ public:
 		std::array<float, NUM_MODES>& w,
 		std::array<float, NUM_MODES>& q) {
 
-		// TODO: return mode values?
-		
 		for (int i = 0; i < NUM_MODES; i++) {
-			f[i] = resonators[i].realFreq;
-			w[i] = resonators[i].weight;
-			q[i] = resonators[i].q;
+			const int idx = modes[i].resonator;
+
+			if (idx < 0) {
+				f[i] = 0.f;
+				w[i] = 0.f;
+				q[i] = 0.f;
+				continue;
+			}
+
+			f[i] = resonators[idx].realFreq;
+			w[i] = resonators[idx].weight;
+			q[i] = resonators[idx].q;
 		}
-		
 	}
 
 	int getNumRunning() const {
@@ -194,15 +192,18 @@ public:
 private:
 	enum class State {
 		FREE,
-		ACTIVE,	
-		FADING		
+		ACTIVE,
+		FADING
 	};
 
 	struct Resonator {
 		stmlib::Svf svf;
-		BaseModel* model = nullptr;
-		int mode = 0;			
+		int mode = 0;
 		State state = State::FREE;
+
+		BaseModel* modelA = nullptr;
+		BaseModel* modelB = nullptr;
+		float mix = 0.f;
 
 		float realFreq = 0.f;	// UI TODO: move to Mode
 		float currentFreq = 0.f;
@@ -216,7 +217,9 @@ private:
 
 		void reset() {
 			svf.Init();
-			model = nullptr;
+			modelA = nullptr;
+			modelB = nullptr;
+			mix = 0.f;
 			mode = 0;
 			state = State::FREE;
 			realFreq = 0.f;
@@ -230,26 +233,70 @@ private:
 	};
 
 	struct Mode {
-		BaseModel* model = nullptr;	
-		int resonator = -1;			
+		BaseModel* modelA = nullptr;
+		BaseModel* modelB = nullptr;
+		float mix = 0.f;
+		int resonator = -1;
 	};
+
+	struct ModeValue {
+		float realFreq = 0.f;	// Unrestricted, for UI
+		float freq = 0.f;		// Audible frequency, 0 = silent
+		float weight = 0.f;
+	};
+
+	// Frequency (and weight) of one mode from a pair of models.
+	// A model whose share of the mix is zero is not called.
+	ModeValue evaluate(BaseModel* a, BaseModel* b, float mix, int mode, bool withWeight) const {
+		if (!b) mix = 0.f;
+		else if (!a) mix = 1.f;
+
+		float freqA = 0.f, freqB = 0.f;
+		float weightA = 0.f, weightB = 0.f;
+
+		if (a && mix < 1.f) {
+			freqA = a->frequency(mode, pitch);
+			if (withWeight && freqA > 0.f)
+				weightA = a->weight(mode, freqA, position);
+		}
+
+		if (b && mix > 0.f) {
+			freqB = b->frequency(mode, pitch);
+			if (withWeight && freqB > 0.f)
+				weightB = b->weight(mode, freqB, position);
+		}
+
+		// If only one side exists use it, otherwise interp
+		auto blend = [](float x, float y, float t) {
+			if (x > 0.f && y > 0.f)
+				return mInterp(t, x, y);
+			return (x > 0.f) ? x : y;
+		};
+
+		// An out of range source counts as absent
+		auto audible = [this](float x) { return x > maxFreq ? 0.f : x; };
+
+		ModeValue v;
+		v.realFreq = blend(freqA, freqB, mix);
+
+		const float f = blend(audible(freqA), audible(freqB), mix);
+
+		if (f > 0.f) {
+			v.freq = mClamp(f, 20.f, maxFreq);
+			v.weight = mInterp(mix, weightA, weightB);
+		}
+
+		return v;
+	}
 
 	int allocate() const {
 		int steal = -1;
-		//float quietest = 1e9f;
 
 		for (int i = 0; i < NUM_RESONATORS; i++) {
 			const Resonator& r = resonators[i];
 
 			if (r.state == State::FREE)
 				return i;
-
-			/*
-			if (r.state == State::FADING && std::fabs(r.weight) < quietest) {
-				quietest = std::fabs(r.weight);
-				steal = i;
-			}
-			*/
 		}
 
 		return steal;
@@ -257,24 +304,30 @@ private:
 
 	void update() {
 
-		// If model changes use new resonator
+		bool pending = false;
+
+		// If the model pair changes use a new resonator
 		for (int i = 0; i < NUM_MODES; i++) {
 			Mode& m = modes[i];
 
-			if (!m.model)
+			if (!m.modelA && !m.modelB)
 				continue;
 
 			const int oldIdx = m.resonator;
 
-			// No model change
-			if (oldIdx >= 0 && resonators[oldIdx].model == m.model)
+			// No chnage of models
+			if (oldIdx >= 0 &&
+				resonators[oldIdx].modelA == m.modelA &&
+				resonators[oldIdx].modelB == m.modelB)
 				continue;
 
 			const int newIdx = allocate();
-			
-			// No resonators available
-			if (newIdx < 0)
+
+			// No resonators available, try next update
+			if (newIdx < 0) {
+				pending = true;
 				continue;
+			}
 
 			Resonator& newResonator = resonators[newIdx];
 
@@ -292,15 +345,17 @@ private:
 				newResonator.svf.Init();
 			}
 
-			newResonator.model = m.model;
+			newResonator.modelA = m.modelA;
+			newResonator.modelB = m.modelB;
+			newResonator.mix = m.mix;
 			newResonator.mode = i;
 			newResonator.state = State::ACTIVE;
-			newResonator.weight = 0.f;				
+			newResonator.weight = 0.f;
 			newResonator.targetWeight = 0.f;
 			newResonator.currentFreq = 0.f;
-			newResonator.targetFreq = 0.f;			
+			newResonator.targetFreq = 0.f;
 			newResonator.q = 0.f;
-			newResonator.coefDirty = false;	
+			newResonator.coefDirty = false;
 
 			m.resonator = newIdx;
 		}
@@ -315,17 +370,15 @@ private:
 				continue;
 
 			Resonator& r = resonators[modes[i].resonator];
+			r.mix = modes[i].mix;
 
-			const float f = r.model->frequency(i, pitch);
-			r.realFreq = f; // kept for UI
+			const ModeValue v = evaluate(r.modelA, r.modelB, r.mix, i, true);
 
-			// Out of range counts as absent
-			if (f > 0.f && f <= maxFreq) {
-				freqs[i] = std::max(f, 20.f);
-				rawWeights[i] = r.model->weight(i, freqs[i], position);
-			}
+			r.realFreq = v.realFreq; // kept for UI
+			freqs[i] = v.freq;
+			rawWeights[i] = v.weight;
 		}
-		
+
 		// Decay (Q)
 		decayEngine.set(decay, timbre, timbreMod, timbreType, freqs);
 
@@ -377,22 +430,22 @@ private:
 		}
 
 
-		// 3. Fading resonators update with pitch, q and weight are left alone
+		// Fading resonators update with pitch, q and weight are left alone
 		for (Resonator& r : resonators) {
 			if (r.state != State::FADING || r.targetFreq <= 0.f)
 				continue;
 
-			const float f = r.model->frequency(r.mode, pitch);
+			const ModeValue v = evaluate(r.modelA, r.modelB, r.mix, r.mode, false);
 
-			if (f > 0.f && f <= maxFreq)
-				r.targetFreq = std::max(f, 20.f);
+			if (v.freq > 0.f)
+				r.targetFreq = v.freq;
 		}
 
 		snap = false;
 
 		// TODO Later: after the normalisation add a fade out like Rings when approaching maxFreq (nyquist)
 		counter = 0;
-		dirty = false;
+		dirty = pending;
 	}
 
 	std::array<Resonator, NUM_RESONATORS> resonators;
@@ -409,7 +462,7 @@ private:
 	DecayEngine::Type timbreType = DecayEngine::Type::RINGS;
 
 	// Frequency
-	static constexpr float freqSmoothTime = 0.005f;	// 5 ms
+	static constexpr float freqSmoothTime = 0.005f;		// 5 ms
 	float freqSmoothCoef = 0.f;
 
 	// Weight
@@ -422,5 +475,5 @@ private:
 	bool snap = true;
 
 	bool dirty = true;
-	int counter = CONTROL_INTERVAL;
+	int counter = UPDATE_INTERVAL;
 };

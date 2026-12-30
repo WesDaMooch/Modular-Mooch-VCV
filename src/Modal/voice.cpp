@@ -6,15 +6,6 @@
 Voice::Voice() {
 	setSampleRate(sampleRate);
 
-	// Init model bank select shaping
-	// OLD
-	for (int i = 0; i <= LUT_SIZE; i++) {
-		const float phase = float(i) / float(LUT_SIZE);
-		sineLUT[i] = std::sin(2.f * float(M_PI) * phase);
-	}
-
-
-
 	// voice.hpp
 	const float bankSelectCurve = 2.f;
 
@@ -54,9 +45,7 @@ void Voice::setSampleRate(int sampleRate) {
 void Voice::setParams(
 	float modelBankSelect_,
 	float modelSpread_,
-	float modelMixA_,
-	float modelMixB_,
-	float modelMixC_,
+	float morph_,
 	float pitch_,
 	float timbre_,
 	float timbreMod_,
@@ -65,73 +54,44 @@ void Voice::setParams(
 	float decay_,
 	float velocity_,
 	float exciterTexture_,
-	float exciterDensity_
+	float exciterDensity_,
+	bool freezeA_,
+	bool freezeB_,
+	bool freezeC_
 ) {
 	// Model //
 	modelBankSelect_ = mClamp(modelBankSelect_, 0.f, 1.f);
 	modelSpread_ = mClamp(modelSpread_, 0.f, 1.f);
-	modelMixA_ = mClamp(modelMixA_, 0.f, 1.f);
-	modelMixB_ = mClamp(modelMixB_, 0.f, 1.f);
-	modelMixC_ = mClamp(modelMixC_, 0.f, 1.f);
+	morph_ = mClamp(morph_, 0.f, 1.f);
 
+	const float modelMixA = freezeA_ ? modelMixes[0] : morph_;
+	const float modelMixB = freezeB_ ? modelMixes[1] : morph_;
+	const float modelMixC = freezeC_ ? modelMixes[2] : morph_;
+	
 	if (modelBankSelect_ != modelBankSelect || 
 		modelSpread_ != modelSpread ||
-		modelMixA_ != modelMixes[0] ||
-		modelMixB_ != modelMixes[1] ||
-		modelMixC_ != modelMixes[2]) {
+		modelMixA != modelMixes[0] ||
+		modelMixB != modelMixes[1] ||
+		modelMixC != modelMixes[2]) {
 
 		modelBankSelect = modelBankSelect_;
 		modelSpread = modelSpread_;
-		modelMixes[0] = modelMixA_;
-		modelMixes[1] = modelMixB_;
-		modelMixes[2] = modelMixC_;
-
-		const float modeScaler = 1.f / float(NUM_MODES); 
-		const float maxBank = float(NUM_MODEL_BANKS - 1);
+		modelMixes[0] = modelMixA;
+		modelMixes[1] = modelMixB;
+		modelMixes[2] = modelMixC;
 
 		for (int i = 0; i < NUM_MODES; ++i) {
 
+			// TODO: add direction param
 			const float direction = (i % 2) ? 1.f : -1.f;
-			const float offset = modelSpread * direction * (float(i) * modeScaler);	
+			const float offset = modelSpread * direction * (float(i) * MODE_SCALER);	
 
-			const float bankPosition = mClamp((modelBankSelect + offset) * maxBank, 0.f, maxBank);
+			const float bankPosition = mClamp((modelBankSelect + offset) * MAX_BANK_FLOAT, 0.f, MAX_BANK_FLOAT);
 			const int baseBank = std::min(int(bankPosition), NUM_MODEL_BANKS - 2);
 			const float bankFraction = bankPosition - float(baseBank);
 
 			const int bankIdx = (bankFraction >= bankSelectThresholds[i]) ? baseBank + 1 : baseBank;
-			bank.setMode(i, modelBanks[bankIdx][0]);
-
-
-			/* Old code
-			float modeOffset = 0.f;
-
-			// TODO: make diection a param
-			if (i > 0) {
-				// Alternating up/down linear model spread
-				const int step = (i + 1) / 2;
-				const float direction = (i % 2) ? 1.f : -1.f;
-				//const float direction = -1.f; //down
-				modeOffset = direction * float(step) / (NUM_MODES * 0.5f);
-			}
-
-			const float select = mClamp(modelBankSelect + modeOffset * modelSpread, 0.f, 1.f);
-			const float bankPosition = select * (NUM_MODEL_BANKS - 1); 
-			const int baseBank = std::min(int(bankPosition), NUM_MODEL_BANKS - 2); // TODO: NUM_MODEL_BANKS - 1?
-			const float bankFraction = bankPosition - float(baseBank);
-
-			// Sine warp shaping - near single mode area is increased
-			const float lutIndex = bankFraction * LUT_SIZE;
-			const int lutIndexTrunc = int(lutIndex);
-			const float lutInterpMix = lutIndex - float(lutIndexTrunc);
-
-			const float sineValue = mInterp(lutInterpMix, sineLUT[lutIndexTrunc], sineLUT[lutIndexTrunc + 1]);
-			const float bankBlend = bankFraction - BANK_SINE_WARP_AMOUNT * sineValue;
-
-			bank.setModel(i,
-				modelBanks[baseBank][0], modelBanks[baseBank][1],
-				modelBanks[baseBank + 1][0], modelBanks[baseBank + 1][1],
-				modelMixes[baseBank], modelMixes[baseBank + 1], bankBlend);
-			*/
+			bank.setMode(i, modelBanks[bankIdx][0], modelBanks[bankIdx][1], modelMixes[bankIdx]);
 		}
 	}
 

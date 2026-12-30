@@ -9,13 +9,6 @@ static constexpr int NUM_RESONATORS = 60;
 
 static constexpr int DIAL_RESOLUTION = 512; // TODO: is this used?
 
-struct SvfCoefficients {
-	float freq = 220.f;
-	float q = 1.f;
-	float amplitude = 0.f;
-};
-
-
 template <typename T>
 inline T mClamp(T value, T low, T high) {
 	return std::max(low, std::min(value, high));
@@ -56,13 +49,6 @@ inline T mInterpPower(T mix, T value1, T value2) {
 	T b = std::sin(mix * HALF_PI);
 
 	return a * value1 + b * value2;
-}
-
-// TODO: is this used?
-inline void mInterpSvfCoefs(float mix, SvfCoefficients& output, const SvfCoefficients& coef1, const SvfCoefficients& coef2) {
-	output.freq			= mInterp(mix, coef1.freq, coef2.freq);
-	output.q			= mInterp(mix, coef1.q, coef2.q);
-	output.amplitude	= mInterp(mix, coef1.amplitude, coef2.amplitude);
 }
 
 // TODO: is this used?

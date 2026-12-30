@@ -24,8 +24,6 @@ public:
 		float modelBankSelect_,
 		float modelSpread_,
 		float modelMixA_,
-		float modelMixB_,
-		float modelMixC_,
 		float pitch_,
 		float timbre_,
 		float timbreMod_,
@@ -34,7 +32,10 @@ public:
 		float decay_,
 		float velocity_,
 		float exciterTexture_,
-		float exciterDensity_
+		float exciterDensity_,
+		bool freezeA_,
+		bool freezeB_,
+		bool freezeC_
 	);
 
 	int getOrder();
@@ -56,9 +57,8 @@ protected:
 	void deactivate();
 
 	static constexpr int NUM_MODEL_BANKS = 3;
-	static constexpr int LUT_SIZE = 255;
-
-	static constexpr float BANK_SINE_WARP_AMOUNT = 1.f / (2.f * float(M_PI)); 
+	static constexpr float MODE_SCALER = 1.f / float(NUM_MODES);
+	static constexpr float MAX_BANK_FLOAT = float(NUM_MODEL_BANKS - 1);
 
 	// Voice //
 	bool active = false;
@@ -97,33 +97,29 @@ protected:
 	//RectModel rectModel;
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankA = {
-		&drumModel
-		//&drumModelTemp2
+		&drumModel,
+		&drumModelTemp2
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankB = {
-		&stringModel
-		//&chordModel
+		&stringModel,
+		&waveformModel
 	};
 
 	std::array<BaseModel*, MODEL_BANK_SIZE> modelBankC = {
-		&freeBeamModel
-		//&cantileverBeamModel
+		&freeBeamModel,
+		&cantileverBeamModel
 	};
-
 
 	const std::array<std::array<BaseModel*, MODEL_BANK_SIZE>, NUM_MODEL_BANKS> modelBanks = { {
 		modelBankA, modelBankB, modelBankC
 	} };
 
 	std::array<float, NUM_MODES> bankSelectThresholds = {};
-
-	std::array<float, 3> modelMixes = {};
-
+	std::array<float, NUM_MODEL_BANKS> modelMixes = {};
 	float modelBankSelect = -1.f;
 	float modelSpread = 0.f;
 
-	std::array<float, LUT_SIZE + 1> sineLUT = {};
 
 	// Params // 
 	float pitch = -1.f;

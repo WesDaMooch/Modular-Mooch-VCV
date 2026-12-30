@@ -60,6 +60,8 @@
 // Piano strings (comb filters like Rings?)
 // Voice formants?
 
+// some kinda noise resonator, highs
+
 // Piano hammer model https://ccrma.stanford.edu/~jos/jnmr/Pianos.html
 
 // Soft clip std::tanh for now
@@ -92,9 +94,10 @@ struct Modal : Module
 		POSITION_PARAM,
 		MODEL_BANK_SELECT_PARAM,
 		MODEL_SPREAD_PARAM,
-		MODEL_MIX_A_PARAM,
-		MODEL_MIX_B_PARAM,
-		MODEL_MIX_C_PARAM,
+		MORPH_PARAM,
+		FREEZE_A_PARAM,
+		FREEZE_B_PARAM,
+		FREEZE_C_PARAM,
 		ATTACK_PARAM, //
 		DECAY_PARAM,
 		TIMBRE_SELECT_PARAM,
@@ -178,6 +181,11 @@ struct Modal : Module
 	dsp::BooleanTrigger trigBoolean;
 	dsp::SchmittTrigger trigSchmitt;
 
+	// Freeze
+	dsp::BooleanTrigger freezeA_boolean;
+	dsp::BooleanTrigger freezeB_boolean;
+	dsp::BooleanTrigger freezeC_boolean;
+
 	// Not used
 	dsp::BooleanTrigger solfAttackBoolean;
 	//Ramp muffleRamp;
@@ -208,9 +216,10 @@ struct Modal : Module
 
 		configParam(MODEL_BANK_SELECT_PARAM, 0.f, 1.f, 0.5f, "Model Select");
 		configParam(MODEL_SPREAD_PARAM, 0.f, 1.f, 0.f, "Model Spread");
-		configParam(MODEL_MIX_A_PARAM, 0.f, 1.f, 0.5f, "Model Mix A");
-		configParam(MODEL_MIX_B_PARAM, 0.f, 1.f, 0.5f, "Model Mix B");
-		configParam(MODEL_MIX_C_PARAM, 0.f, 1.f, 0.5f, "Model Mix C");
+		configParam(MORPH_PARAM, 0.f, 1.f, 0.5f, "Morph");
+		configButton(FREEZE_A_PARAM, "Freeze A");
+		configButton(FREEZE_B_PARAM, "Freeze B");
+		configButton(FREEZE_C_PARAM, "Freeze C");
 
 		configParam(ATTACK_PARAM, 0.f, 1.f, 0.f, "Attack");	//
 		configParam(DECAY_PARAM, 0.f, 1.f, 0.5f, "Decay"); 
@@ -271,13 +280,18 @@ struct Modal : Module
 	}
 
 	void process(const ProcessArgs& args) override {
-
-
 		float modelBankSelect = params[MODEL_BANK_SELECT_PARAM].getValue();
 		float modelSpread = params[MODEL_SPREAD_PARAM].getValue();
-		float modelMixA = params[MODEL_MIX_A_PARAM].getValue();
-		float modelMixB = params[MODEL_MIX_B_PARAM].getValue();
-		float modelMixC = params[MODEL_MIX_C_PARAM].getValue();
+
+		float morph = params[MORPH_PARAM].getValue();
+
+		bool freezeA_value = params[FREEZE_A_PARAM].getValue() > 0.f;
+		bool freezeA = freezeA_boolean.process(freezeA_value);
+		bool freezeB_value = params[FREEZE_B_PARAM].getValue() > 0.f;
+		bool freezeB = freezeB_boolean.process(freezeB_value);
+		bool freezeC_value = params[FREEZE_C_PARAM].getValue() > 0.f;
+		bool freezeC = freezeC_boolean.process(freezeC_value);
+
 
 		// Exciter params
 		bool velocityCvConnected = inputs[VELOCITY_INPUT].isConnected();
@@ -324,9 +338,7 @@ struct Modal : Module
 		voices[latestVoiceIdx].setParams(
 			modelBankSelect,
 			modelSpread,
-			modelMixA,
-			modelMixB,
-			modelMixC,
+			morph,
 			pitch,
 			timbreA,
 			timbreB,
@@ -335,9 +347,11 @@ struct Modal : Module
 			decay,
 			velocity,
 			exciterTexture,
-			exciterDensity
+			exciterDensity,
+			freezeA,
+			freezeB,
+			freezeC
 		);
-
 
 		bool trig = params[TRIG_PARAM].getValue() > 0.f;	// Trigger button
 		trigSchmitt.process(inputs[TRIG_INPUT].getVoltage(), 0.1f, 1.f);	// Trigger input
@@ -511,22 +525,25 @@ struct ModalModuleWidget : ModuleWidget
 		addChild(createWidget<ThemedScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 
 		// Parameters
-		addParam(createParamCentered<VCVButton>(mm2px(Vec(10.0f, 20.0f)), module, Modal::TRIG_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 80.0f)), module, Modal::EXCITER_TEXTURE_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.0f, 100.0f)), module, Modal::EXCITER_DENSITY_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(25.0f, 40.0f)), module, Modal::VELOCITY_PARAM));
+		addParam(createParamCentered<VCVButton>(mm2px(Vec(10.f, 20.f)), module, Modal::TRIG_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.f, 80.f)), module, Modal::EXCITER_TEXTURE_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(10.f, 100.f)), module, Modal::EXCITER_DENSITY_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(25.f, 40.f)), module, Modal::VELOCITY_PARAM));
 
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 20.0f)), module, Modal::PITCH_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 60.0f)), module, Modal::POSITION_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 20.f)), module, Modal::PITCH_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 60.f)), module, Modal::POSITION_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.f, 80.f)), module, Modal::MORPH_PARAM));
 		////addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(80.0f, 80.0f)), module, Modal::ATTACK_PARAM)); // Not used
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(60.0f, 100.0f)), module, Modal::DECAY_PARAM));
 
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 20.f)), module, Modal::MODEL_SPREAD_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(100.f, 40.f)), module, Modal::MODEL_BANK_SELECT_PARAM));
 
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 20.f)), module, Modal::MODEL_MIX_C_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 60.f)), module, Modal::MODEL_MIX_B_PARAM));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(120.f, 100.f)), module, Modal::MODEL_MIX_A_PARAM));
+		addParam(createParamCentered<VCVButton>(mm2px(Vec(120.f, 20.f)), module, Modal::FREEZE_C_PARAM));
+		addParam(createParamCentered<VCVButton>(mm2px(Vec(120.f, 60.f)), module, Modal::FREEZE_B_PARAM));
+		addParam(createParamCentered<VCVButton>(mm2px(Vec(120.f, 100.f)), module, Modal::FREEZE_A_PARAM));
+
+
 	
 		addParam(createParamCentered<M1900hBlackEncoder>(mm2px(Vec(140.f, 60.f)), module, Modal::TIMBRE_SELECT_PARAM));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(160.f, 40.f)), module, Modal::TIMBRE_A_PARAM));
